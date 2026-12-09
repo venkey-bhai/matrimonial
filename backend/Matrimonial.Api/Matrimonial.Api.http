@@ -1,0 +1,6 @@
+@Matrimonial.Api_HostAddress = http://localhost:5015
+
+GET {{Matrimonial.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

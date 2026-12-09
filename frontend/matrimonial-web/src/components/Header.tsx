@@ -1,0 +1,67 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+export function Header() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    const syncAuthState = () => {
+      const token = sessionStorage.getItem("matrimonial_admin_token");
+      setIsLoggedIn(Boolean(token));
+    };
+
+    syncAuthState();
+    window.addEventListener("matrimonial-auth-changed", syncAuthState);
+    window.addEventListener("storage", syncAuthState);
+    return () => {
+      window.removeEventListener("matrimonial-auth-changed", syncAuthState);
+      window.removeEventListener("storage", syncAuthState);
+    };
+  }, [pathname]);
+
+  function handleLogout() {
+    sessionStorage.removeItem("matrimonial_admin_token");
+    sessionStorage.removeItem("matrimonial_admin_user_id");
+    sessionStorage.removeItem("matrimonial_admin_email");
+    setIsLoggedIn(false);
+    window.dispatchEvent(new Event("matrimonial-auth-changed"));
+    router.push("/admin/login");
+  }
+
+  return (
+    <header className="hidden border-b border-[#fde68a] bg-[#fffdf2]/95 backdrop-blur md:block">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5 lg:px-8">
+        <div>
+          <span className="text-sm font-semibold text-[#1f2937]">
+            MatrimonialApp
+          </span>
+          <span className="ml-2 text-xs text-[#4b5563]">
+            Public Profile Discovery &amp; Administration
+          </span>
+        </div>
+
+        {isLoggedIn ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-lg border border-[#facc15] bg-[#fef08a] px-3.5 py-1.5 text-xs font-semibold text-[#1f2937] hover:bg-[#fde047]"
+          >
+            Logout
+          </button>
+        ) : (
+          <Link
+            href="/admin/login"
+            className="rounded-lg border border-[#facc15] bg-[#fef08a] px-3.5 py-1.5 text-xs font-semibold text-[#1f2937] hover:bg-[#fde047]"
+          >
+            Login
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}

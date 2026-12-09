@@ -1,0 +1,67 @@
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+!.env.example
+
+# .NET / C#
+backend/**/bin/
+backend/**/obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+appsettings.Development.json
+appsettings.Local.json
+
+# Node / Next.js
+node_modules/
+frontend/matrimonial-web/.next/
+frontend/matrimonial-web/out/
+frontend/matrimonial-web/build/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+
+# Expo / React Native
+mobile/matrimonial-mobile/.expo/
+mobile/matrimonial-mobile/dist/
+mobile/matrimonial-mobile/web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+.metro-health-check*
+
+# Python / FastAPI
+ai-service/matrimonial-ai/venv/
+ai-service/matrimonial-ai/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs & Uploads (never expose or commit uploaded documents/images)
+logs/
+*.log
+uploads/
+storage/
+App_Data/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
