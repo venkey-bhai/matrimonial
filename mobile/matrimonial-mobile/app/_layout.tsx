@@ -1,7 +1,9 @@
 import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/constants/AuthContext';
 
 export { ErrorBoundary } from 'expo-router';
@@ -45,29 +47,32 @@ export default function RootLayout() {
   }
 
   return (
-    <AuthProvider>
-      <ThemeProvider value={LightYellowTheme}>
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="profile/[id]"
-            options={{
-              title: 'Profile Details',
-              headerStyle: { backgroundColor: '#FEF9C3' },
-              headerTintColor: '#1F2937',
-            }}
-          />
-          <Stack.Screen
-            name="create-profile"
-            options={{
-              title: 'Create Profile',
-              headerStyle: { backgroundColor: '#FEF9C3' },
-              headerTintColor: '#1F2937',
-            }}
-          />
-          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-        </Stack>
-      </ThemeProvider>
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <ThemeProvider value={LightYellowTheme}>
+          <StatusBar style="dark" />
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="profile/[id]"
+              options={{
+                title: 'Profile Details',
+                headerStyle: { backgroundColor: '#FEF9C3' },
+                headerTintColor: '#1F2937',
+              }}
+            />
+            <Stack.Screen
+              name="create-profile"
+              options={{
+                title: 'Create Profile',
+                headerStyle: { backgroundColor: '#FEF9C3' },
+                headerTintColor: '#1F2937',
+              }}
+            />
+            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+          </Stack>
+        </ThemeProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

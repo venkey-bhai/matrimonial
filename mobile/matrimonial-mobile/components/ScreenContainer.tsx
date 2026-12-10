@@ -1,15 +1,21 @@
 import React, { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ScreenContainerProps {
   children: ReactNode;
 }
 
 export function ScreenContainer({ children }: ScreenContainerProps) {
+  const insets = useSafeAreaInsets();
+
   return (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: 20 + insets.bottom },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.inner}>{children}</View>
@@ -23,13 +29,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDF2',
   },
   content: {
-    padding: 16,
-    paddingBottom: 36,
+    paddingHorizontal: 14,
+    paddingTop: 12,
     alignItems: 'center',
   },
   inner: {
     width: '100%',
     maxWidth: 720,
-    gap: 14,
+    gap: 10,
   },
 });

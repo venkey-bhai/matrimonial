@@ -1367,7 +1367,7 @@ export default function AdminDashboardPage() {
                                           label,
                                         });
                                       }}
-                                      className="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white hover:bg-red-700"
+                                      className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white hover:bg-red-700"
                                     >
                                       &#10005;
                                     </button>
@@ -1401,7 +1401,7 @@ export default function AdminDashboardPage() {
                                         label: "Jathagam",
                                       });
                                     }}
-                                    className="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white hover:bg-red-700"
+                                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white hover:bg-red-700"
                                   >
                                     &#10005;
                                   </button>

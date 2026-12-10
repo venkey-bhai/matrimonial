@@ -6,7 +6,9 @@ import { Pagination } from "@/components/Pagination";
 import {
   deleteAdminProfile,
   deleteProfileDocument,
+  fetchAdminDocumentBlobUrl,
   fetchProfileMatches,
+  getPublicDocumentUrl,
   postProfileStatusUpdate,
   updateAdminProfile,
   type AdminProfile,
@@ -99,6 +101,9 @@ export function ProfileViewModal({
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
+  // Stamp thumbnail URLs for photos & image Jathagam
+  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
+
   useEffect(() => {
     if (profile) {
       setSelectedActive(profile.isActive);
@@ -120,6 +125,71 @@ export function ProfileViewModal({
       setEditError(null);
     }
   }, [profile]);
+
+  useEffect(() => {
+    if (!profile) {
+      setThumbUrls({});
+      return;
+    }
+
+    const imageDocs: ProfileDocumentItem[] = [
+      ...profile.photos.filter(
+        (doc) => !doc.contentType.toLowerCase().includes("pdf")
+      ),
+      ...(profile.jathagam &&
+      !profile.jathagam.contentType.toLowerCase().includes("pdf")
+        ? [profile.jathagam]
+        : []),
+    ];
+
+    if (imageDocs.length === 0) {
+      setThumbUrls({});
+      return;
+    }
+
+    if (!adminToken) {
+      const publicMap: Record<string, string> = {};
+      for (const doc of imageDocs) {
+        publicMap[doc.id] = getPublicDocumentUrl(profile.id, doc.id);
+      }
+      setThumbUrls(publicMap);
+      return;
+    }
+
+    let cancelled = false;
+    const createdBlobUrls: string[] = [];
+
+    void Promise.all(
+      imageDocs.map(async (doc) => {
+        try {
+          const url = await fetchAdminDocumentBlobUrl(
+            adminToken,
+            profile.id,
+            doc.id
+          );
+          createdBlobUrls.push(url);
+          return [doc.id, url] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((entries) => {
+      if (cancelled) {
+        createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+        return;
+      }
+      const nextMap: Record<string, string> = {};
+      for (const entry of entries) {
+        if (entry) nextMap[entry[0]] = entry[1];
+      }
+      setThumbUrls(nextMap);
+    });
+
+    return () => {
+      cancelled = true;
+      createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [profile, adminToken]);
 
   if (!profile) return null;
 
@@ -570,13 +640,15 @@ export function ProfileViewModal({
             <h3 className="text-sm font-bold text-[#1f2937]">
               Photos &amp; Jathagam (Single-Click View)
             </h3>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-3">
               {profile.photos.map((photo, idx) => {
                 const label = `Image${profile.photos.length > 1 ? ` ${idx + 1}` : ""}`;
+                const thumbUrl = thumbUrls[photo.id];
                 return (
-                  <div key={photo.id} className="inline-flex items-center gap-1">
+                  <div key={photo.id} className="relative inline-flex">
                     <button
                       type="button"
+                      title={`View ${label}`}
                       onClick={() =>
                         onPreviewDocument(
                           profile.id,
@@ -585,9 +657,25 @@ export function ProfileViewModal({
                           `Image ${idx + 1}`
                         )
                       }
-                      className="rounded-xl border border-[#facc15] bg-[#fef08a] px-3.5 py-2 text-xs font-semibold text-[#1f2937] hover:bg-[#fde047]"
+                      className="group flex flex-col items-center overflow-hidden rounded-xl border border-[#facc15] bg-[#fffdf2] p-1 shadow-sm transition hover:bg-[#fef9c3]"
                     >
-                      View {label}
+                      <div className="h-20 w-16 overflow-hidden rounded-lg bg-[#fef9c3]">
+                        {thumbUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumbUrl}
+                            alt={label}
+                            className="h-full w-full object-cover transition group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[10px] font-medium text-[#4b5563]">
+                            Loading
+                          </div>
+                        )}
+                      </div>
+                      <span className="mt-1 text-[10px] font-semibold text-[#1f2937]">
+                        {label}
+                      </span>
                     </button>
                     {adminToken && (
                       <button
@@ -602,7 +690,7 @@ export function ProfileViewModal({
                             kind: "photo",
                           });
                         }}
-                        className="rounded-xl bg-red-600 px-2.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-red-700"
+                        className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm transition hover:bg-red-700"
                       >
                         &#10005;
                       </button>
@@ -611,21 +699,55 @@ export function ProfileViewModal({
                 );
               })}
               {profile.jathagam ? (
-                <div className="inline-flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onPreviewDocument(
-                        profile.id,
-                        profile.profileCode,
-                        profile.jathagam!,
-                        "Jathagam"
-                      )
-                    }
-                    className="rounded-xl border border-[#facc15] bg-[#fef9c3] px-3.5 py-2 text-xs font-semibold text-[#1f2937] hover:bg-[#fef08a]"
-                  >
-                    View Jathagam
-                  </button>
+                <div className="relative inline-flex">
+                  {(() => {
+                    const isPdf = profile.jathagam.contentType
+                      .toLowerCase()
+                      .includes("pdf");
+                    const thumbUrl = thumbUrls[profile.jathagam.id];
+                    return (
+                      <button
+                        type="button"
+                        title="View Jathagam"
+                        onClick={() =>
+                          onPreviewDocument(
+                            profile.id,
+                            profile.profileCode,
+                            profile.jathagam!,
+                            "Jathagam"
+                          )
+                        }
+                        className="group flex flex-col items-center overflow-hidden rounded-xl border border-[#facc15] bg-[#fffdf2] p-1 shadow-sm transition hover:bg-[#fef9c3]"
+                      >
+                        <div className="h-20 w-16 overflow-hidden rounded-lg bg-[#fef9c3]">
+                          {isPdf ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-[#1f2937]">
+                              <span className="rounded bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-extrabold">
+                                PDF
+                              </span>
+                              <span className="text-[9px] text-[#4b5563]">
+                                Tap to view
+                              </span>
+                            </div>
+                          ) : thumbUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumbUrl}
+                              alt="Jathagam"
+                              className="h-full w-full object-cover transition group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[10px] font-medium text-[#4b5563]">
+                              Loading
+                            </div>
+                          )}
+                        </div>
+                        <span className="mt-1 text-[10px] font-semibold text-[#1f2937]">
+                          Jathagam
+                        </span>
+                      </button>
+                    );
+                  })()}
                   {adminToken && (
                     <button
                       type="button"
@@ -639,7 +761,7 @@ export function ProfileViewModal({
                           kind: "jathagam",
                         });
                       }}
-                      className="rounded-xl bg-red-600 px-2.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-red-700"
+                      className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm transition hover:bg-red-700"
                     >
                       &#10005;
                     </button>

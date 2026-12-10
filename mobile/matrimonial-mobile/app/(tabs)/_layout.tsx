@@ -1,10 +1,13 @@
 import { Tabs, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdminAuth } from '@/constants/AuthContext';
 
 export default function TabLayout() {
   const router = useRouter();
   const { token, clearSession } = useAdminAuth();
+  const insets = useSafeAreaInsets();
+  const tabHeight = 52 + insets.bottom;
 
   return (
     <Tabs
@@ -16,7 +19,12 @@ export default function TabLayout() {
           backgroundColor: '#FEF9C3',
           borderTopColor: '#FDE68A',
           borderTopWidth: 1,
-          height: 56,
+          height: tabHeight,
+          paddingBottom: insets.bottom,
+          paddingTop: 2,
+        },
+        tabBarItemStyle: {
+          justifyContent: 'center',
         },
         tabBarLabelStyle: {
           fontSize: 13,

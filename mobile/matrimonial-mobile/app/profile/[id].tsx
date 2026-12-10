@@ -20,6 +20,7 @@ import {
   fetchAdminProfileById,
   fetchProfileMatches,
   fetchPublicProfileById,
+  getApiBaseUrl,
   getPublicDocumentUrl,
   postProfileStatusUpdate,
   type AdminProfile,
@@ -77,6 +78,7 @@ export default function ProfileDetailsScreen() {
     contentType: string;
     fileName: string;
   } | null>(null);
+  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
@@ -100,6 +102,73 @@ export default function ProfileDetailsScreen() {
   useEffect(() => {
     void loadDetail();
   }, [loadDetail]);
+
+  useEffect(() => {
+    if (!profile) {
+      setThumbUrls({});
+      return;
+    }
+
+    const imageDocs: ProfileDocumentItem[] = [
+      ...profile.photos.filter(
+        (doc) => !doc.contentType.toLowerCase().includes('pdf')
+      ),
+      ...(profile.jathagam &&
+        !profile.jathagam.contentType.toLowerCase().includes('pdf')
+        ? [profile.jathagam]
+        : []),
+    ];
+
+    if (imageDocs.length === 0) {
+      setThumbUrls({});
+      return;
+    }
+
+    if (!token || Platform.OS !== 'web') {
+      const urlMap: Record<string, string> = {};
+      for (const doc of imageDocs) {
+        urlMap[doc.id] = token
+          ? `${getApiBaseUrl()}/api/v1/admin/profiles/${profile.id}/documents/${doc.id}`
+          : getPublicDocumentUrl(profile.id, doc.id);
+      }
+      setThumbUrls(urlMap);
+      return;
+    }
+
+    let cancelled = false;
+    const createdBlobUrls: string[] = [];
+
+    void Promise.all(
+      imageDocs.map(async (doc) => {
+        try {
+          const url = await fetchAdminDocumentBlobUrl(
+            token,
+            profile.id,
+            doc.id
+          );
+          createdBlobUrls.push(url);
+          return [doc.id, url] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((entries) => {
+      if (cancelled) {
+        createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+        return;
+      }
+      const nextMap: Record<string, string> = {};
+      for (const entry of entries) {
+        if (entry) nextMap[entry[0]] = entry[1];
+      }
+      setThumbUrls(nextMap);
+    });
+
+    return () => {
+      cancelled = true;
+      createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [profile, token]);
 
   async function handleSaveStatusUpdate() {
     if (!profile || !token) return;
@@ -265,15 +334,33 @@ export default function ProfileDetailsScreen() {
         <View style={styles.buttonRow}>
           {profile.photos.map((photo, idx) => {
             const label = `Image${profile.photos.length > 1 ? ` ${idx + 1}` : ''}`;
+            const thumbUri = thumbUrls[photo.id];
             return (
               <View key={photo.id} style={styles.docItemGroup}>
                 <Pressable
                   onPress={() =>
                     void handleViewDocument(photo, `Image ${idx + 1}`)
                   }
-                  style={styles.secondaryBtn}
+                  style={styles.stampCard}
                 >
-                  <Text style={styles.btnText}>View {label}</Text>
+                  {thumbUri ? (
+                    <Image
+                      source={{
+                        uri: thumbUri,
+                        headers:
+                          token && Platform.OS !== 'web'
+                            ? { Authorization: `Bearer ${token}` }
+                            : undefined,
+                      }}
+                      style={styles.stampImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.stampPlaceholder}>
+                      <Text style={styles.stampPlaceholderText}>...</Text>
+                    </View>
+                  )}
+                  <Text style={styles.stampCaption}>{label}</Text>
                 </Pressable>
                 {token ? (
                   <Pressable
@@ -295,9 +382,30 @@ export default function ProfileDetailsScreen() {
                 onPress={() =>
                   void handleViewDocument(profile.jathagam!, 'Jathagam')
                 }
-                style={styles.secondaryBtn}
+                style={styles.stampCard}
               >
-                <Text style={styles.btnText}>View Jathagam</Text>
+                {profile.jathagam.contentType.toLowerCase().includes('pdf') ? (
+                  <View style={styles.stampPlaceholder}>
+                    <Text style={styles.stampPdfBadge}>PDF</Text>
+                  </View>
+                ) : thumbUrls[profile.jathagam.id] ? (
+                  <Image
+                    source={{
+                      uri: thumbUrls[profile.jathagam.id],
+                      headers:
+                        token && Platform.OS !== 'web'
+                          ? { Authorization: `Bearer ${token}` }
+                          : undefined,
+                    }}
+                    style={styles.stampImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={styles.stampPlaceholder}>
+                    <Text style={styles.stampPlaceholderText}>...</Text>
+                  </View>
+                )}
+                <Text style={styles.stampCaption}>Jathagam</Text>
               </Pressable>
               {token ? (
                 <Pressable
@@ -579,7 +687,7 @@ export default function ProfileDetailsScreen() {
               </Pressable>
             </View>
             {previewDoc &&
-            previewDoc.contentType.toLowerCase().includes('pdf') ? (
+              previewDoc.contentType.toLowerCase().includes('pdf') ? (
               <Pressable
                 onPress={() => void WebBrowser.openBrowserAsync(previewDoc.url)}
                 style={styles.primaryBtn}
@@ -819,20 +927,67 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   docItemGroup: {
-    flexDirection: 'row',
+    position: 'relative',
+    alignItems: 'center',
+  },
+  stampCard: {
+    backgroundColor: '#FFFDF2',
+    borderColor: '#FACC15',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 4,
     alignItems: 'center',
     gap: 4,
   },
+  stampImage: {
+    width: 64,
+    height: 80,
+    borderRadius: 8,
+    backgroundColor: '#FEF9C3',
+  },
+  stampPlaceholder: {
+    width: 64,
+    height: 80,
+    borderRadius: 8,
+    backgroundColor: '#FEF9C3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stampPlaceholderText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4B5563',
+  },
+  stampPdfBadge: {
+    backgroundColor: '#FEF08A',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#1F2937',
+  },
+  stampCaption: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
   docRemoveBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
     backgroundColor: '#DC2626',
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   docRemoveBtnText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '800',
+    lineHeight: 12,
   },
   modalBackdrop: {
     flex: 1,
