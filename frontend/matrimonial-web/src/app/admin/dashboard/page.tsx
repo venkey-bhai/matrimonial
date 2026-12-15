@@ -798,12 +798,11 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label htmlFor="motherTongue" className={labelClass}>
-                    Mother Tongue *
+                    Mother Tongue
                   </label>
                   <input
                     id="motherTongue"
                     type="text"
-                    required
                     value={motherTongue}
                     onChange={(e) => setMotherTongue(e.target.value)}
                     placeholder="e.g. Hindi / Tamil / Telugu"
@@ -813,12 +812,11 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label htmlFor="education" className={labelClass}>
-                    Education *
+                    Education
                   </label>
                   <input
                     id="education"
                     type="text"
-                    required
                     value={education}
                     onChange={(e) => setEducation(e.target.value)}
                     placeholder="e.g. B.Tech, MBA"
@@ -828,12 +826,11 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label htmlFor="occupation" className={labelClass}>
-                    Occupation / Profession *
+                    Occupation / Profession
                   </label>
                   <input
                     id="occupation"
                     type="text"
-                    required
                     value={occupation}
                     onChange={(e) => setOccupation(e.target.value)}
                     placeholder="e.g. Software Engineer"

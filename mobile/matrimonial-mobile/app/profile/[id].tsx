@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
@@ -7,7 +8,9 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -23,10 +26,16 @@ import {
   getApiBaseUrl,
   getPublicDocumentUrl,
   postProfileStatusUpdate,
+  updateAdminProfile,
+  uploadProfileDocuments,
   type AdminProfile,
+  type Gender,
+  type MaritalStatus,
   type MatchRecommendation,
+  type PickedFileAsset,
   type ProfileDocumentItem,
   type PublicProfileDetail,
+  type UpdateProfilePayload,
 } from '@/constants/api';
 import { useAdminAuth } from '@/constants/AuthContext';
 
@@ -71,6 +80,14 @@ export default function ProfileDetailsScreen() {
     label: string;
   } | null>(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState<UpdateProfilePayload | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editNotice, setEditNotice] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingJathagam, setUploadingJathagam] = useState(false);
 
   const [previewDoc, setPreviewDoc] = useState<{
     title: string;
@@ -243,6 +260,140 @@ export default function ProfileDetailsScreen() {
       setDocPendingDelete(null);
     } finally {
       setDeletingDoc(false);
+    }
+  }
+
+  function openEditModal() {
+    if (!profile || !token || !isAdminDetail(profile)) return;
+    setEditError(null);
+    setEditNotice(null);
+    setEditForm({
+      fullName: profile.fullName,
+      gender: profile.gender,
+      dateOfBirth: profile.dateOfBirth,
+      maritalStatus: profile.maritalStatus,
+      heightCm: profile.heightCm ?? undefined,
+      complexion: profile.complexion ?? '',
+      religion: profile.religion,
+      caste: profile.caste ?? '',
+      subCaste: profile.subCaste ?? '',
+      gothram: profile.gothram ?? '',
+      starNakshatra: profile.starNakshatra ?? '',
+      motherTongue: profile.motherTongue,
+      education: profile.education,
+      occupation: profile.occupation,
+      annualIncome: profile.annualIncome ?? '',
+      city: profile.city,
+      state: profile.state,
+      country: profile.country || 'India',
+      contactPhone: profile.contactPhone ?? '',
+      aboutMe: profile.aboutMe ?? '',
+      fatherName: profile.fatherName ?? '',
+      fatherOccupation: profile.fatherOccupation ?? '',
+      motherName: profile.motherName ?? '',
+      motherOccupation: profile.motherOccupation ?? '',
+      familyType: profile.familyType ?? 'Nuclear',
+      familyValues: profile.familyValues ?? 'Moderate',
+      nativePlace: profile.nativePlace ?? '',
+      familyDetails: profile.familyDetails ?? '',
+      brothersCount: profile.brothersCount,
+      marriedBrothersCount: profile.marriedBrothersCount,
+      sistersCount: profile.sistersCount,
+      marriedSistersCount: profile.marriedSistersCount,
+      siblingsDetails: profile.siblingsDetails ?? '',
+      partnerPreferences: profile.partnerPreferences ?? '',
+      isPublished: profile.isPublished,
+      isArchived: profile.isArchived,
+    });
+    setEditOpen(true);
+  }
+
+  async function handleSaveEdit() {
+    if (!profile || !token || !editForm) return;
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      const updated = await updateAdminProfile(token, profile.id, editForm);
+      setProfile(updated);
+      setSelectedActive(updated.isActive);
+      setEditOpen(false);
+      setStatusMessage(`Profile ${updated.profileCode} details updated.`);
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : 'Failed to update profile.'
+      );
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleEditAddImages() {
+    if (!profile || !token) return;
+    setEditError(null);
+    setEditNotice(null);
+    const res = await DocumentPicker.getDocumentAsync({
+      type: ['image/*'],
+      multiple: true,
+      copyToCacheDirectory: true,
+    });
+    if (res.canceled || res.assets.length === 0) return;
+
+    const picked: PickedFileAsset[] = res.assets.slice(0, 10).map((a) => ({
+      uri: a.uri,
+      name: a.name,
+      mimeType: a.mimeType,
+      file: (a as unknown as { file?: File }).file,
+    }));
+
+    setUploadingImage(true);
+    try {
+      const updated = await uploadProfileDocuments(token, profile.id, {
+        photoFiles: picked,
+      });
+      setProfile(updated);
+      setEditNotice(
+        `Uploaded ${picked.length} image${picked.length > 1 ? 's' : ''}.`
+      );
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : 'Failed to upload image.'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  async function handleEditAddJathagam() {
+    if (!profile || !token) return;
+    setEditError(null);
+    setEditNotice(null);
+    const res = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      copyToCacheDirectory: true,
+    });
+    if (res.canceled || !res.assets[0]) return;
+
+    const a = res.assets[0];
+    const picked: PickedFileAsset = {
+      uri: a.uri,
+      name: a.name,
+      mimeType: a.mimeType,
+      file: (a as unknown as { file?: File }).file,
+    };
+
+    setUploadingJathagam(true);
+    try {
+      const updated = await uploadProfileDocuments(token, profile.id, {
+        jathagamFile: picked,
+      });
+      setProfile(updated);
+      setEditNotice(`Uploaded Jathagam "${a.name}".`);
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : 'Failed to upload Jathagam.'
+      );
+    } finally {
+      setUploadingJathagam(false);
     }
   }
 
@@ -450,6 +601,11 @@ export default function ProfileDetailsScreen() {
             >
               <Text style={styles.btnText}>Deactive</Text>
             </Pressable>
+            {adminView ? (
+              <Pressable onPress={openEditModal} style={styles.editBtn}>
+                <Text style={styles.btnText}>Edit</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <TextInput
@@ -593,6 +749,433 @@ export default function ProfileDetailsScreen() {
           </Pressable>
         </View>
       ) : null}
+
+      <Modal
+        visible={editOpen && Boolean(editForm)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!savingEdit) setEditOpen(false);
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.confirmCard, styles.editModalCard]}>
+            <View style={styles.headerRow}>
+              <Text style={[styles.sectionHeader, { flex: 1 }]}>
+                Edit Profile &mdash; {profile.profileCode}
+              </Text>
+              <Pressable
+                disabled={savingEdit}
+                onPress={() => setEditOpen(false)}
+                style={styles.secondaryBtn}
+              >
+                <Text style={styles.btnText}>Cancel</Text>
+              </Pressable>
+            </View>
+
+            {editForm ? (
+              <ScrollView
+                style={styles.editScroll}
+                contentContainerStyle={styles.editScrollContent}
+                keyboardShouldPersistTaps="handled"
+              >
+                {editError ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{editError}</Text>
+                  </View>
+                ) : null}
+
+                {editNotice ? (
+                  <View style={styles.successBox}>
+                    <Text style={styles.successText}>{editNotice}</Text>
+                  </View>
+                ) : null}
+
+                <Text style={styles.subHeader}>Upload New Image / Jathagam</Text>
+                <View style={styles.buttonRow}>
+                  <Pressable
+                    disabled={uploadingImage || savingEdit}
+                    onPress={() => void handleEditAddImages()}
+                    style={styles.plusUploadBtn}
+                  >
+                    <View style={styles.plusCircle}>
+                      <Text style={styles.plusCircleText}>+</Text>
+                    </View>
+                    <Text style={styles.btnText}>
+                      {uploadingImage
+                        ? 'Uploading...'
+                        : `Image (${profile.photos.length})`}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    disabled={uploadingJathagam || savingEdit}
+                    onPress={() => void handleEditAddJathagam()}
+                    style={[styles.plusUploadBtn, styles.plusUploadJathagam]}
+                  >
+                    <View style={styles.plusCircle}>
+                      <Text style={styles.plusCircleText}>+</Text>
+                    </View>
+                    <Text style={styles.btnText}>
+                      {uploadingJathagam
+                        ? 'Uploading...'
+                        : profile.jathagam
+                          ? 'Replace Jathagam'
+                          : 'Jathagam'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={styles.subHeader}>Full Name *</Text>
+                <TextInput
+                  value={editForm.fullName}
+                  onChangeText={(v) => setEditForm({ ...editForm, fullName: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Gender *</Text>
+                <View style={styles.buttonRow}>
+                  {(['Female', 'Male'] as Gender[]).map((g) => (
+                    <Pressable
+                      key={g}
+                      onPress={() => setEditForm({ ...editForm, gender: g })}
+                      style={[
+                        styles.modeBtn,
+                        editForm.gender === g && styles.editChipActive,
+                      ]}
+                    >
+                      <Text style={styles.btnText}>{g}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={styles.subHeader}>Date of Birth * (YYYY-MM-DD)</Text>
+                <TextInput
+                  value={editForm.dateOfBirth}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, dateOfBirth: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Marital Status *</Text>
+                <View style={styles.buttonRow}>
+                  {(
+                    [
+                      'NeverMarried',
+                      'Divorced',
+                      'Widowed',
+                      'AwaitingDivorce',
+                    ] as MaritalStatus[]
+                  ).map((ms) => (
+                    <Pressable
+                      key={ms}
+                      onPress={() =>
+                        setEditForm({ ...editForm, maritalStatus: ms })
+                      }
+                      style={[
+                        styles.modeBtn,
+                        editForm.maritalStatus === ms && styles.editChipActive,
+                      ]}
+                    >
+                      <Text style={styles.btnText}>{ms}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={styles.subHeader}>Height (cm)</Text>
+                <TextInput
+                  value={editForm.heightCm ? String(editForm.heightCm) : ''}
+                  keyboardType="numeric"
+                  onChangeText={(v) =>
+                    setEditForm({
+                      ...editForm,
+                      heightCm: v ? Number(v) : undefined,
+                    })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Complexion</Text>
+                <TextInput
+                  value={editForm.complexion ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, complexion: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Religion *</Text>
+                <TextInput
+                  value={editForm.religion}
+                  onChangeText={(v) => setEditForm({ ...editForm, religion: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Caste</Text>
+                <TextInput
+                  value={editForm.caste ?? ''}
+                  onChangeText={(v) => setEditForm({ ...editForm, caste: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Sub-Caste</Text>
+                <TextInput
+                  value={editForm.subCaste ?? ''}
+                  onChangeText={(v) => setEditForm({ ...editForm, subCaste: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Gothram</Text>
+                <TextInput
+                  value={editForm.gothram ?? ''}
+                  onChangeText={(v) => setEditForm({ ...editForm, gothram: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Star / Nakshatra</Text>
+                <TextInput
+                  value={editForm.starNakshatra ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, starNakshatra: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Mother Tongue *</Text>
+                <TextInput
+                  value={editForm.motherTongue}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, motherTongue: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Education *</Text>
+                <TextInput
+                  value={editForm.education}
+                  onChangeText={(v) => setEditForm({ ...editForm, education: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Occupation *</Text>
+                <TextInput
+                  value={editForm.occupation}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, occupation: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Annual Income</Text>
+                <TextInput
+                  value={editForm.annualIncome ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, annualIncome: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>City *</Text>
+                <TextInput
+                  value={editForm.city}
+                  onChangeText={(v) => setEditForm({ ...editForm, city: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>State *</Text>
+                <TextInput
+                  value={editForm.state}
+                  onChangeText={(v) => setEditForm({ ...editForm, state: v })}
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Contact Phone</Text>
+                <TextInput
+                  value={editForm.contactPhone ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, contactPhone: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>About Person</Text>
+                <TextInput
+                  value={editForm.aboutMe ?? ''}
+                  multiline
+                  onChangeText={(v) => setEditForm({ ...editForm, aboutMe: v })}
+                  style={[styles.input, styles.textArea]}
+                />
+
+                <Text style={styles.subHeader}>Father&apos;s Name</Text>
+                <TextInput
+                  value={editForm.fatherName ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, fatherName: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Father&apos;s Occupation</Text>
+                <TextInput
+                  value={editForm.fatherOccupation ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, fatherOccupation: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Mother&apos;s Name</Text>
+                <TextInput
+                  value={editForm.motherName ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, motherName: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Mother&apos;s Occupation</Text>
+                <TextInput
+                  value={editForm.motherOccupation ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, motherOccupation: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Native Place</Text>
+                <TextInput
+                  value={editForm.nativePlace ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, nativePlace: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>Family Type</Text>
+                <View style={styles.buttonRow}>
+                  {['Nuclear', 'Joint'].map((ft) => (
+                    <Pressable
+                      key={ft}
+                      onPress={() => setEditForm({ ...editForm, familyType: ft })}
+                      style={[
+                        styles.modeBtn,
+                        editForm.familyType === ft && styles.editChipActive,
+                      ]}
+                    >
+                      <Text style={styles.btnText}>{ft}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={styles.subHeader}>Brothers / Married Brothers</Text>
+                <View style={styles.buttonRow}>
+                  <TextInput
+                    value={String(editForm.brothersCount)}
+                    keyboardType="numeric"
+                    onChangeText={(v) =>
+                      setEditForm({
+                        ...editForm,
+                        brothersCount: Number(v || 0),
+                      })
+                    }
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                  <TextInput
+                    value={String(editForm.marriedBrothersCount)}
+                    keyboardType="numeric"
+                    onChangeText={(v) =>
+                      setEditForm({
+                        ...editForm,
+                        marriedBrothersCount: Number(v || 0),
+                      })
+                    }
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                </View>
+
+                <Text style={styles.subHeader}>Sisters / Married Sisters</Text>
+                <View style={styles.buttonRow}>
+                  <TextInput
+                    value={String(editForm.sistersCount)}
+                    keyboardType="numeric"
+                    onChangeText={(v) =>
+                      setEditForm({
+                        ...editForm,
+                        sistersCount: Number(v || 0),
+                      })
+                    }
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                  <TextInput
+                    value={String(editForm.marriedSistersCount)}
+                    keyboardType="numeric"
+                    onChangeText={(v) =>
+                      setEditForm({
+                        ...editForm,
+                        marriedSistersCount: Number(v || 0),
+                      })
+                    }
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                </View>
+
+                <Text style={styles.subHeader}>Siblings Details</Text>
+                <TextInput
+                  value={editForm.siblingsDetails ?? ''}
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, siblingsDetails: v })
+                  }
+                  style={styles.input}
+                />
+
+                <Text style={styles.subHeader}>
+                  Partner Requirements &amp; Expectations
+                </Text>
+                <TextInput
+                  value={editForm.partnerPreferences ?? ''}
+                  multiline
+                  onChangeText={(v) =>
+                    setEditForm({ ...editForm, partnerPreferences: v })
+                  }
+                  style={[styles.input, styles.textArea]}
+                />
+
+                <View style={styles.switchRow}>
+                  <Text style={styles.subHeader}>Published on Profiles Page</Text>
+                  <Switch
+                    value={editForm.isPublished}
+                    onValueChange={(v) =>
+                      setEditForm({ ...editForm, isPublished: v })
+                    }
+                    trackColor={{ false: '#E5E7EB', true: '#FACC15' }}
+                    thumbColor="#1F2937"
+                  />
+                </View>
+              </ScrollView>
+            ) : null}
+
+            <View style={styles.deleteFooter}>
+              <Pressable
+                disabled={savingEdit}
+                onPress={() => setEditOpen(false)}
+                style={styles.secondaryBtn}
+              >
+                <Text style={styles.btnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                disabled={savingEdit}
+                onPress={() => void handleSaveEdit()}
+                style={styles.primaryBtn}
+              >
+                <Text style={styles.btnText}>
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={Boolean(docPendingDelete)}
@@ -792,6 +1375,70 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     backgroundColor: '#FFFFFF',
+  },
+  editBtn: {
+    marginLeft: 'auto',
+    backgroundColor: '#FEF08A',
+    borderColor: '#FACC15',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  editChipActive: {
+    backgroundColor: '#FEF08A',
+    borderColor: '#FACC15',
+  },
+  editModalCard: {
+    maxHeight: '88%',
+  },
+  editScroll: {
+    maxHeight: 440,
+  },
+  editScrollContent: {
+    gap: 6,
+    paddingBottom: 10,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  plusUploadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEF08A',
+    borderColor: '#FACC15',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  plusUploadJathagam: {
+    backgroundColor: '#FEF9C3',
+  },
+  plusCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#1F2937',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusCircleText: {
+    color: '#FEF08A',
+    fontSize: 14,
+    fontWeight: '800',
+    lineHeight: 16,
+  },
+  successBox: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
   },
   btnText: {
     fontSize: 12,

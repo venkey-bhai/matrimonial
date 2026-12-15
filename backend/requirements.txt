@@ -1,0 +1,36 @@
+# Backend requirements (ASP.NET Core 8 Web API)
+# NOTE: .NET projects manage packages in .csproj files; this file is a
+# human-readable summary only. `dotnet restore` is what actually installs them.
+
+# --- Runtime / SDK ---
+.NET SDK 8.0 (net8.0)
+# Optional tool for migrations:
+#   dotnet tool install --global dotnet-ef --version 8.*
+
+# --- Matrimonial.Api ---
+Microsoft.AspNetCore.Authentication.JwtBearer 8.0.11
+Microsoft.EntityFrameworkCore.Design 8.0.11
+Swashbuckle.AspNetCore 6.9.0
+
+# --- Matrimonial.Application ---
+Microsoft.Extensions.DependencyInjection.Abstractions 8.0.2
+
+# --- Matrimonial.Infrastructure ---
+Microsoft.AspNetCore.Identity.EntityFrameworkCore 8.0.11
+Microsoft.EntityFrameworkCore 8.0.11
+Microsoft.Extensions.Http 8.0.1
+Npgsql.EntityFrameworkCore.PostgreSQL 8.0.11
+System.IdentityModel.Tokens.Jwt 7.1.2
+
+# --- Matrimonial.Domain ---
+(no external packages)
+
+# --- Install & run ---
+#   dotnet restore Matrimonial.sln
+#   dotnet run --project Matrimonial.Api
+
+# --- Configuration (env vars or appsettings / user-secrets) ---
+#   ConnectionStrings__DefaultConnection   (Supabase/PostgreSQL, Npgsql format)
+#   JWT_SECRET, JWT_ISSUER, JWT_AUDIENCE
+#   CORS_ALLOWED_ORIGINS                   (comma-separated)
+#   AI_SERVICE_URL                         (default http://localhost:8000)

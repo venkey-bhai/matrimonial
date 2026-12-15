@@ -41,7 +41,7 @@ public sealed class ProfileService : IProfileService
             return new PublicProfileSummaryDto(
                 Id: p.Id,
                 ProfileCode: p.ProfileCode,
-                DisplayName: FormatInitials(p.FullName),
+                DisplayName: p.FullName,
                 Gender: p.Gender,
                 Age: ProfileRequestValidator.CalculateAge(p.DateOfBirth, today),
                 MaritalStatus: p.MaritalStatus,
@@ -79,7 +79,7 @@ public sealed class ProfileService : IProfileService
         return new PublicProfileDetailDto(
             Id: profile.Id,
             ProfileCode: profile.ProfileCode,
-            DisplayName: FormatInitials(profile.FullName),
+            DisplayName: profile.FullName,
             Gender: profile.Gender,
             Age: ProfileRequestValidator.CalculateAge(profile.DateOfBirth, today),
             MaritalStatus: profile.MaritalStatus,

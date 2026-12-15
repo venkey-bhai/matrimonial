@@ -243,9 +243,6 @@ export default function CreateProfileScreen() {
       !fullName.trim() ||
       !dateOfBirth.trim() ||
       !religion.trim() ||
-      !motherTongue.trim() ||
-      !education.trim() ||
-      !occupation.trim() ||
       !city.trim() ||
       !stateName.trim()
     ) {
@@ -499,7 +496,7 @@ export default function CreateProfileScreen() {
             />
           </View>
           <View style={styles.col}>
-            <Text style={styles.label}>Mother Tongue *</Text>
+            <Text style={styles.label}>Mother Tongue</Text>
             <TextInput
               value={motherTongue}
               onChangeText={setMotherTongue}
@@ -510,7 +507,7 @@ export default function CreateProfileScreen() {
           </View>
         </View>
 
-        <Text style={styles.label}>Education *</Text>
+        <Text style={styles.label}>Education</Text>
         <TextInput
           value={education}
           onChangeText={setEducation}
@@ -519,7 +516,7 @@ export default function CreateProfileScreen() {
           style={styles.input}
         />
 
-        <Text style={styles.label}>Occupation *</Text>
+        <Text style={styles.label}>Occupation</Text>
         <TextInput
           value={occupation}
           onChangeText={setOccupation}

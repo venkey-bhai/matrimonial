@@ -27,7 +27,8 @@ public static class ProfileRequestValidator
             request.BrothersCount,
             request.MarriedBrothersCount,
             request.SistersCount,
-            request.MarriedSistersCount);
+            request.MarriedSistersCount,
+            requireEducationDetails: false);
 
     public static IReadOnlyList<string> Validate(UpdateProfileRequestDto request) =>
         ValidateCore(
@@ -43,7 +44,8 @@ public static class ProfileRequestValidator
             request.BrothersCount,
             request.MarriedBrothersCount,
             request.SistersCount,
-            request.MarriedSistersCount);
+            request.MarriedSistersCount,
+            requireEducationDetails: true);
 
     public static IReadOnlyList<string> ValidateFiles(
         IReadOnlyList<UploadFileInput> photos,
@@ -105,15 +107,19 @@ public static class ProfileRequestValidator
         int brothersCount,
         int marriedBrothersCount,
         int sistersCount,
-        int marriedSistersCount)
+        int marriedSistersCount,
+        bool requireEducationDetails)
     {
         var errors = new List<string>();
 
         if (string.IsNullOrWhiteSpace(fullName)) errors.Add("Full Name is required.");
         if (string.IsNullOrWhiteSpace(religion)) errors.Add("Religion is required.");
-        if (string.IsNullOrWhiteSpace(motherTongue)) errors.Add("Mother Tongue is required.");
-        if (string.IsNullOrWhiteSpace(education)) errors.Add("Education is required.");
-        if (string.IsNullOrWhiteSpace(occupation)) errors.Add("Occupation is required.");
+        if (requireEducationDetails)
+        {
+            if (string.IsNullOrWhiteSpace(motherTongue)) errors.Add("Mother Tongue is required.");
+            if (string.IsNullOrWhiteSpace(education)) errors.Add("Education is required.");
+            if (string.IsNullOrWhiteSpace(occupation)) errors.Add("Occupation is required.");
+        }
         if (string.IsNullOrWhiteSpace(city)) errors.Add("City is required.");
         if (string.IsNullOrWhiteSpace(state)) errors.Add("State is required.");
 

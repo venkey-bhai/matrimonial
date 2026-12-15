@@ -353,6 +353,10 @@ export interface CreateProfilePayload {
   isPublished: boolean;
 }
 
+export interface UpdateProfilePayload extends CreateProfilePayload {
+  isArchived: boolean;
+}
+
 export interface ExtractedBiodata {
   fullName?: string | null;
   gender?: Gender | null;
@@ -444,6 +448,48 @@ export async function extractBiodataWithAi(
     body: formData,
   });
   return handleResponse<ExtractedBiodata>(res);
+}
+
+export async function uploadProfileDocuments(
+  token: string,
+  profileId: string,
+  files: { jathagamFile?: PickedFileAsset | null; photoFiles?: PickedFileAsset[] }
+): Promise<AdminProfile> {
+  const formData = new FormData();
+  if (files.jathagamFile) {
+    appendPickedFile(formData, 'JathagamFile', files.jathagamFile);
+  }
+  if (files.photoFiles) {
+    for (const photo of files.photoFiles) {
+      appendPickedFile(formData, 'PhotoFiles', photo);
+    }
+  }
+
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/v1/admin/profiles/${profileId}/documents`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    }
+  );
+  return handleResponse<AdminProfile>(res);
+}
+
+export async function updateAdminProfile(
+  token: string,
+  id: string,
+  payload: UpdateProfilePayload
+): Promise<AdminProfile> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/admin/profiles/${id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<AdminProfile>(res);
 }
 
 export async function fetchProfileMatches(

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { Pagination } from "@/components/Pagination";
 import {
   deleteAdminProfile,
@@ -11,6 +11,7 @@ import {
   getPublicDocumentUrl,
   postProfileStatusUpdate,
   updateAdminProfile,
+  uploadProfileDocuments,
   type AdminProfile,
   type Gender,
   type MaritalStatus,
@@ -100,6 +101,9 @@ export function ProfileViewModal({
   const [editForm, setEditForm] = useState<UpdateProfilePayload | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [editNotice, setEditNotice] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingJathagam, setUploadingJathagam] = useState(false);
 
   // Stamp thumbnail URLs for photos & image Jathagam
   const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
@@ -123,6 +127,9 @@ export function ProfileViewModal({
       setEditForm(null);
       setSavingEdit(false);
       setEditError(null);
+      setEditNotice(null);
+      setUploadingImage(false);
+      setUploadingJathagam(false);
     }
   }, [profile]);
 
@@ -269,6 +276,7 @@ export function ProfileViewModal({
   function openEditModal() {
     if (!profile || !adminToken || !isAdminProfile(profile)) return;
     setEditError(null);
+    setEditNotice(null);
     setEditForm({
       fullName: profile.fullName,
       gender: profile.gender,
@@ -327,6 +335,56 @@ export function ProfileViewModal({
       );
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function handleEditUploadImages(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!profile || !adminToken || files.length === 0) return;
+
+    setUploadingImage(true);
+    setEditError(null);
+    setEditNotice(null);
+    try {
+      const updated = await uploadProfileDocuments(adminToken, profile.id, {
+        photoFiles: files,
+      });
+      setEditNotice(
+        `Uploaded ${files.length} image${files.length > 1 ? "s" : ""} for ${updated.profileCode}.`
+      );
+      onProfileUpdated(updated);
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : "Failed to upload image."
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  async function handleEditUploadJathagam(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!profile || !adminToken || !file) return;
+
+    setUploadingJathagam(true);
+    setEditError(null);
+    setEditNotice(null);
+    try {
+      const updated = await uploadProfileDocuments(adminToken, profile.id, {
+        jathagamFile: file,
+      });
+      setEditNotice(`Uploaded Jathagam "${file.name}" for ${updated.profileCode}.`);
+      onProfileUpdated(updated);
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : "Failed to upload Jathagam."
+      );
+    } finally {
+      setUploadingJathagam(false);
     }
   }
 
@@ -920,6 +978,59 @@ export function ProfileViewModal({
                   {editError}
                 </p>
               )}
+
+              {editNotice && (
+                <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                  {editNotice}
+                </p>
+              )}
+
+              {/* Upload New Image or Jathagam (+ buttons) */}
+              <div className="rounded-2xl border border-[#fde68a] bg-white p-4">
+                <p className="text-xs font-bold text-[#1f2937]">
+                  Upload New Image / Jathagam
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#facc15] bg-[#fef08a] px-3.5 py-2 text-xs font-bold text-[#1f2937] shadow-sm transition hover:bg-[#fde047]">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#1f2937] text-sm font-bold leading-none text-[#fef08a]">
+                      +
+                    </span>
+                    <span>
+                      {uploadingImage
+                        ? "Uploading..."
+                        : `Add Image (${profile.photos.length})`}
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".jpg,.jpeg,.png,.webp"
+                      disabled={uploadingImage || savingEdit}
+                      onChange={(e) => void handleEditUploadImages(e)}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#facc15] bg-[#fef9c3] px-3.5 py-2 text-xs font-bold text-[#1f2937] shadow-sm transition hover:bg-[#fef08a]">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#1f2937] text-sm font-bold leading-none text-[#fef9c3]">
+                      +
+                    </span>
+                    <span>
+                      {uploadingJathagam
+                        ? "Uploading..."
+                        : profile.jathagam
+                          ? "Replace Jathagam"
+                          : "Add Jathagam"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      disabled={uploadingJathagam || savingEdit}
+                      onChange={(e) => void handleEditUploadJathagam(e)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
 
               <div className="grid gap-3 rounded-2xl border border-[#fde68a] bg-white p-4 sm:grid-cols-3">
                 <div>
