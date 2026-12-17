@@ -6,6 +6,9 @@ using Matrimonial.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
 builder.Configuration.AddDotEnvIfPresent();
 builder.Configuration.AddEnvironmentVariables();
 
