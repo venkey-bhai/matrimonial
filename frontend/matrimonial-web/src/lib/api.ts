@@ -214,7 +214,7 @@ export interface UpdateProfilePayload extends CreateProfilePayload {
 }
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5015";
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5015,https://matrimonial-wa56.onrender.com";
 
 export function getPublicDocumentUrl(
   profileId: string,
