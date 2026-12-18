@@ -1,11 +1,18 @@
-
 "use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-export function Header() {
+interface HeaderProps {
+  mobileMenuOpen?: boolean;
+  onToggleMobileMenu?: () => void;
+}
+
+export function Header({
+  mobileMenuOpen = false,
+  onToggleMobileMenu,
+}: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -41,14 +48,26 @@ export function Header() {
   return (
     <header className="border-b border-[#fde68a] bg-[#fffdf2]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-        <div className="min-w-0">
-          <span className="text-sm font-semibold text-[#1f2937]">
-            MatrimonialApp
-          </span>
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onToggleMobileMenu}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle side navigation"
+            className="inline-flex shrink-0 items-center rounded-lg border border-[#facc15] bg-[#fef08a] px-3 py-2 text-xs font-semibold text-[#1f2937] hover:bg-[#fde047] md:hidden"
+          >
+            {mobileMenuOpen ? "Close" : "Menu"}
+          </button>
 
-          <span className="ml-2 hidden text-xs text-[#4b5563] sm:inline">
-            Public Profile Discovery &amp; Administration
-          </span>
+          <Link href="/" className="min-w-0 truncate">
+            <span className="text-sm font-semibold text-[#1f2937]">
+              MatrimonialApp
+            </span>
+
+            <span className="ml-2 hidden text-xs text-[#4b5563] sm:inline">
+              Public Profile Discovery &amp; Administration
+            </span>
+          </Link>
         </div>
 
         {isLoggedIn ? (
