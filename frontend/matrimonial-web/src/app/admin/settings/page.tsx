@@ -262,19 +262,7 @@ export default function AdminSettingsPage() {
       ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-bold text-[#1f2937]">Settings</h1>
-              <p className="text-xs text-[#4b5563]">
-                Manage global delete protection, matrimonial address &amp;
-                contact details, About page content, and administrator password.
-              </p>
-            </div>
-            <Link
-              href="/admin/dashboard"
-              className="rounded-xl border border-[#facc15] bg-[#fef9c3] px-4 py-2 text-xs font-semibold text-[#1f2937] hover:bg-[#fef08a]"
-            >
-              Back to Admin Dashboard
-            </Link>
+            
           </div>
 
           {error && <ErrorDisplay title="Settings Error" message={error} />}
@@ -290,12 +278,7 @@ export default function AdminSettingsPage() {
             <h2 className="text-lg font-semibold text-[#1f2937]">
               Delete Button Control
             </h2>
-            <p className="mt-1 text-xs text-[#4b5563]">
-              Control whether Delete buttons across the entire application
-              (Profiles, Admin Dashboard, and About content) are enabled or
-              disabled.
-            </p>
-
+            
             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[#fde68a] bg-[#fef9c3]/60 p-4">
               <input
                 type="checkbox"
