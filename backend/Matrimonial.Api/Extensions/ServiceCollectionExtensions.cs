@@ -47,18 +47,20 @@ public static class ServiceCollectionExtensions
             .Get<string[]>() ?? [];
 
         var origins = !string.IsNullOrWhiteSpace(rawOrigins)
-            ? rawOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            ? rawOrigins.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries |
+                StringSplitOptions.TrimEntries)
             : configuredOrigins;
 
         if (origins.Length == 0)
         {
-             origins =
-    [
-        "https://matrimonial-rouge.vercel.app",
-        "http://localhost:3000",
-        "http://localhost:8081"
-    ];
-}
+            origins =
+            [
+                "https://matrimonial-rouge.vercel.app",
+                "http://localhost:3000",
+                "http://localhost:8081"
+            ];
         }
 
         var isDevelopment = string.Equals(
