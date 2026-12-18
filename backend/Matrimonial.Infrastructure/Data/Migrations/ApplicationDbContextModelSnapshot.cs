@@ -253,6 +253,20 @@ namespace Matrimonial.Infrastructure.Data.Migrations
                     b.ToTable("profile_documents", (string)null);
                 });
 
+            modelBuilder.Entity("Matrimonial.Domain.Entities.ProfileDocumentContent", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("DocumentId");
+
+                    b.ToTable("profile_document_contents", (string)null);
+                });
+
             modelBuilder.Entity("Matrimonial.Domain.Entities.ProfileUpdateLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -494,6 +508,17 @@ namespace Matrimonial.Infrastructure.Data.Migrations
                     b.Navigation("Profile");
                 });
 
+            modelBuilder.Entity("Matrimonial.Domain.Entities.ProfileDocumentContent", b =>
+                {
+                    b.HasOne("Matrimonial.Domain.Entities.ProfileDocument", "Document")
+                        .WithOne("Content")
+                        .HasForeignKey("Matrimonial.Domain.Entities.ProfileDocumentContent", "DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("Matrimonial.Domain.Entities.ProfileUpdateLog", b =>
                 {
                     b.HasOne("Matrimonial.Domain.Entities.MatrimonialProfile", "Profile")
@@ -561,6 +586,11 @@ namespace Matrimonial.Infrastructure.Data.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("UpdateLogs");
+                });
+
+            modelBuilder.Entity("Matrimonial.Domain.Entities.ProfileDocument", b =>
+                {
+                    b.Navigation("Content");
                 });
 #pragma warning restore 612, 618
         }

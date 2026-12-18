@@ -15,10 +15,22 @@ public sealed class LocalFileStorageService : IFileStorageService
     {
         var configured = configuration["FILE_STORAGE_PATH"];
         _rootPath = string.IsNullOrWhiteSpace(configured)
-            ? Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "App_Data", "uploads"))
+            ? ResolveDefaultUploadsPath()
             : Path.GetFullPath(configured);
 
         Directory.CreateDirectory(_rootPath);
+    }
+
+    private static string ResolveDefaultUploadsPath()
+    {
+        var cwd = Directory.GetCurrentDirectory();
+        var apiProjectDir = Path.Combine(cwd, "Matrimonial.Api");
+        if (File.Exists(Path.Combine(apiProjectDir, "Matrimonial.Api.csproj")))
+        {
+            return Path.GetFullPath(Path.Combine(apiProjectDir, "App_Data", "uploads"));
+        }
+
+        return Path.GetFullPath(Path.Combine(cwd, "App_Data", "uploads"));
     }
 
     public async Task<(string StoredRelativePath, string ContentType, long FileSizeBytes)> SaveDocumentAsync(
@@ -36,7 +48,7 @@ public sealed class LocalFileStorageService : IFileStorageService
         Directory.CreateDirectory(fullDir);
 
         var fileName = $"{Guid.NewGuid():N}{ext}";
-        var relativePath = Path.Combine(relativeDir, fileName);
+        var relativePath = Path.Combine(relativeDir, fileName).Replace('\\', '/');
         var fullPath = GetAbsolutePath(relativePath);
 
         if (content.CanSeek)
@@ -60,7 +72,10 @@ public sealed class LocalFileStorageService : IFileStorageService
 
     public string GetAbsolutePath(string storedRelativePath)
     {
-        var combined = Path.GetFullPath(Path.Combine(_rootPath, storedRelativePath));
+        var normalized = storedRelativePath
+            .Replace('\\', Path.DirectorySeparatorChar)
+            .Replace('/', Path.DirectorySeparatorChar);
+        var combined = Path.GetFullPath(Path.Combine(_rootPath, normalized));
         if (!combined.StartsWith(_rootPath, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Invalid file storage path.");

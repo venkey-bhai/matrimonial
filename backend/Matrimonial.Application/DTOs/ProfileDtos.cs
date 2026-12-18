@@ -31,7 +31,8 @@ public sealed record UploadFileInput(
 );
 
 public sealed record DocumentDownloadDto(
-    string AbsolutePath,
+    string? AbsolutePath,
+    byte[]? FileBytes,
     string ContentType,
     string FileName
 );

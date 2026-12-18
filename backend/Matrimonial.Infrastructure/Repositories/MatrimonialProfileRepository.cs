@@ -191,6 +191,7 @@ public sealed class MatrimonialProfileRepository : IMatrimonialProfileRepository
         var query = _dbContext.ProfileDocuments
             .AsNoTracking()
             .Include(d => d.Profile)
+            .Include(d => d.Content)
             .Where(d => d.Id == documentId && d.ProfileId == profileId);
 
         if (requirePublishedProfile)

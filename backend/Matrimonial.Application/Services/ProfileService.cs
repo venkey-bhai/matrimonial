@@ -151,49 +151,23 @@ public sealed class ProfileService : IProfileService
         {
             var docs = new List<ProfileDocument>();
 
-            var jathagamSaved = await _fileStorage.SaveDocumentAsync(
+            var jathagamDoc = await SaveProfileDocumentAsync(
                 profileId,
                 ProfileDocumentType.Jathagam,
-                jathagam.Content,
-                jathagam.FileName,
-                jathagam.ContentType,
+                jathagam,
                 cancellationToken);
-            savedPaths.Add(jathagamSaved.StoredRelativePath);
-
-            docs.Add(new ProfileDocument
-            {
-                Id = Guid.NewGuid(),
-                ProfileId = profileId,
-                DocumentType = ProfileDocumentType.Jathagam,
-                OriginalFileName = Path.GetFileName(jathagam.FileName),
-                StoredRelativePath = jathagamSaved.StoredRelativePath,
-                ContentType = jathagamSaved.ContentType,
-                FileSizeBytes = jathagamSaved.FileSizeBytes,
-                CreatedAtUtc = DateTime.UtcNow
-            });
+            savedPaths.Add(jathagamDoc.StoredRelativePath);
+            docs.Add(jathagamDoc);
 
             foreach (var photo in photos.Where(f => f.Length > 0))
             {
-                var photoSaved = await _fileStorage.SaveDocumentAsync(
+                var photoDoc = await SaveProfileDocumentAsync(
                     profileId,
                     ProfileDocumentType.ProfilePhoto,
-                    photo.Content,
-                    photo.FileName,
-                    photo.ContentType,
+                    photo,
                     cancellationToken);
-                savedPaths.Add(photoSaved.StoredRelativePath);
-
-                docs.Add(new ProfileDocument
-                {
-                    Id = Guid.NewGuid(),
-                    ProfileId = profileId,
-                    DocumentType = ProfileDocumentType.ProfilePhoto,
-                    OriginalFileName = Path.GetFileName(photo.FileName),
-                    StoredRelativePath = photoSaved.StoredRelativePath,
-                    ContentType = photoSaved.ContentType,
-                    FileSizeBytes = photoSaved.FileSizeBytes,
-                    CreatedAtUtc = DateTime.UtcNow
-                });
+                savedPaths.Add(photoDoc.StoredRelativePath);
+                docs.Add(photoDoc);
             }
 
             var profile = new MatrimonialProfile
@@ -277,48 +251,22 @@ public sealed class ProfileService : IProfileService
                 await _repository.DeleteDocumentAsync(oldDoc, cancellationToken);
             }
 
-            var saved = await _fileStorage.SaveDocumentAsync(
+            var newJathagam = await SaveProfileDocumentAsync(
                 profile.Id,
                 ProfileDocumentType.Jathagam,
-                jathagam.Content,
-                jathagam.FileName,
-                jathagam.ContentType,
+                jathagam,
                 cancellationToken);
-
-            newDocuments.Add(new ProfileDocument
-            {
-                Id = Guid.NewGuid(),
-                ProfileId = profile.Id,
-                DocumentType = ProfileDocumentType.Jathagam,
-                OriginalFileName = Path.GetFileName(jathagam.FileName),
-                StoredRelativePath = saved.StoredRelativePath,
-                ContentType = saved.ContentType,
-                FileSizeBytes = saved.FileSizeBytes,
-                CreatedAtUtc = DateTime.UtcNow
-            });
+            newDocuments.Add(newJathagam);
         }
 
         foreach (var photo in photos.Where(f => f.Length > 0))
         {
-            var saved = await _fileStorage.SaveDocumentAsync(
+            var newPhoto = await SaveProfileDocumentAsync(
                 profile.Id,
                 ProfileDocumentType.ProfilePhoto,
-                photo.Content,
-                photo.FileName,
-                photo.ContentType,
+                photo,
                 cancellationToken);
-
-            newDocuments.Add(new ProfileDocument
-            {
-                Id = Guid.NewGuid(),
-                ProfileId = profile.Id,
-                DocumentType = ProfileDocumentType.ProfilePhoto,
-                OriginalFileName = Path.GetFileName(photo.FileName),
-                StoredRelativePath = saved.StoredRelativePath,
-                ContentType = saved.ContentType,
-                FileSizeBytes = saved.FileSizeBytes,
-                CreatedAtUtc = DateTime.UtcNow
-            });
+            newDocuments.Add(newPhoto);
         }
 
         if (newDocuments.Count > 0)
@@ -552,12 +500,64 @@ public sealed class ProfileService : IProfileService
             AboutMe: p.AboutMe
         );
 
+    private async Task<ProfileDocument> SaveProfileDocumentAsync(
+        Guid profileId,
+        ProfileDocumentType documentType,
+        UploadFileInput input,
+        CancellationToken cancellationToken)
+    {
+        if (input.Content.CanSeek)
+        {
+            input.Content.Position = 0;
+        }
+
+        using var buffer = new MemoryStream();
+        await input.Content.CopyToAsync(buffer, cancellationToken);
+        var bytes = buffer.ToArray();
+
+        buffer.Position = 0;
+        var saved = await _fileStorage.SaveDocumentAsync(
+            profileId,
+            documentType,
+            buffer,
+            input.FileName,
+            input.ContentType,
+            cancellationToken);
+
+        var documentId = Guid.NewGuid();
+        return new ProfileDocument
+        {
+            Id = documentId,
+            ProfileId = profileId,
+            DocumentType = documentType,
+            OriginalFileName = Path.GetFileName(input.FileName),
+            StoredRelativePath = saved.StoredRelativePath,
+            ContentType = saved.ContentType,
+            FileSizeBytes = saved.FileSizeBytes,
+            CreatedAtUtc = DateTime.UtcNow,
+            Content = new ProfileDocumentContent
+            {
+                DocumentId = documentId,
+                Data = bytes
+            }
+        };
+    }
+
     private DocumentDownloadDto? ToDownloadDto(ProfileDocument? doc)
     {
         if (doc is null) return null;
         var absPath = _fileStorage.GetAbsolutePath(doc.StoredRelativePath);
-        if (!File.Exists(absPath)) return null;
-        return new DocumentDownloadDto(absPath, doc.ContentType, doc.OriginalFileName);
+        if (File.Exists(absPath))
+        {
+            return new DocumentDownloadDto(absPath, null, doc.ContentType, doc.OriginalFileName);
+        }
+
+        if (doc.Content?.Data is { Length: > 0 } bytes)
+        {
+            return new DocumentDownloadDto(null, bytes, doc.ContentType, doc.OriginalFileName);
+        }
+
+        return null;
     }
 
     private static (IReadOnlyList<ProfileDocumentDto> Photos, ProfileDocumentDto? Jathagam) MapDocuments(

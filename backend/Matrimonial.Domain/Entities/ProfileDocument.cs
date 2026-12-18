@@ -16,4 +16,5 @@ public class ProfileDocument : BaseEntity
     public long FileSizeBytes { get; set; }
 
     public MatrimonialProfile? Profile { get; set; }
+    public ProfileDocumentContent? Content { get; set; }
 }

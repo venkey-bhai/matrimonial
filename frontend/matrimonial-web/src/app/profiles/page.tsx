@@ -58,6 +58,7 @@ export default function ProfilesPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const prevTextRef = useRef({ search: "", city: "" });
 
@@ -217,6 +218,7 @@ export default function ProfilesPage() {
     doc: ProfileDocumentItem,
     label: string
   ) {
+    setActionError(null);
     try {
       const url = adminToken
         ? await fetchAdminDocumentBlobUrl(adminToken, profileId, doc.id)
@@ -229,13 +231,14 @@ export default function ProfilesPage() {
         fileName: doc.fileName,
       });
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof Error ? err.message : "Unable to open document."
       );
     }
   }
 
   async function handleOpenViewPopup(row: TableRowProfile) {
+    setActionError(null);
     try {
       if (adminToken) {
         const full = await fetchAdminProfileById(adminToken, row.id);
@@ -245,7 +248,7 @@ export default function ProfilesPage() {
         setSelectedProfile(full);
       }
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof Error ? err.message : "Unable to load profile details."
       );
     }
@@ -370,6 +373,22 @@ export default function ProfilesPage() {
           </button>
         </div>
       </form>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="shrink-0 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {initialLoading && <Loading message="Loading profiles table..." />}
 

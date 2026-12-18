@@ -100,6 +100,13 @@ public sealed class ProfilesController : ControllerBase
         if (doc is null) return NotFound();
 
         Response.Headers[HeaderNames.ContentDisposition] = $"inline; filename=\"{Uri.EscapeDataString(doc.FileName)}\"";
-        return PhysicalFile(doc.AbsolutePath, doc.ContentType);
+        if (!string.IsNullOrWhiteSpace(doc.AbsolutePath) && System.IO.File.Exists(doc.AbsolutePath))
+        {
+            return PhysicalFile(doc.AbsolutePath, doc.ContentType);
+        }
+
+        return doc.FileBytes is { Length: > 0 }
+            ? File(doc.FileBytes, doc.ContentType)
+            : NotFound();
     }
 }

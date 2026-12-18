@@ -213,8 +213,12 @@ export interface UpdateProfilePayload extends CreateProfilePayload {
   isArchived: boolean;
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5015,https://matrimonial-wa56.onrender.com";
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5015"
+)
+  .split(",")[0]
+  .trim()
+  .replace(/\/$/, "");
 
 export function getPublicDocumentUrl(
   profileId: string,
