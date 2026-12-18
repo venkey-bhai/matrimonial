@@ -42,6 +42,8 @@ app.UseSwaggerUI(options =>
 
 app.UseHttpsRedirection();
 
+app.UseRouting();
+
 app.UseCors(ServiceCollectionExtensions.DefaultCorsPolicyName);
 
 app.UseAuthentication();
