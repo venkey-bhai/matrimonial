@@ -20,6 +20,7 @@ import {
   type PublicProfileDetail,
   type UpdateProfilePayload,
 } from "@/lib/api";
+import { useAppSettings } from "@/lib/useAppSettings";
 
 const editInputClass =
   "mt-1 w-full rounded-xl border border-[#fde68a] bg-white px-3 py-2 text-xs text-[#1f2937] focus:border-[#facc15] focus:outline-none";
@@ -69,6 +70,8 @@ export function ProfileViewModal({
   onProfileUpdated,
   onProfileDeleted,
 }: ProfileViewModalProps) {
+  const { settings } = useAppSettings();
+  const deleteEnabled = settings.enableDeleteButtons;
   const [selectedActive, setSelectedActive] = useState(true);
   const [shareNote, setShareNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -738,7 +741,12 @@ export function ProfileViewModal({
                     {adminToken && (
                       <button
                         type="button"
-                        title={`Remove ${label}`}
+                        disabled={!deleteEnabled}
+                        title={
+                          deleteEnabled
+                            ? `Remove ${label}`
+                            : "Delete buttons are disabled in Settings"
+                        }
                         aria-label={`Remove ${label}`}
                         onClick={() => {
                           setDocDeleteError(null);
@@ -748,7 +756,7 @@ export function ProfileViewModal({
                             kind: "photo",
                           });
                         }}
-                        className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm transition hover:bg-red-700"
+                        className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         &#10005;
                       </button>
@@ -809,7 +817,12 @@ export function ProfileViewModal({
                   {adminToken && (
                     <button
                       type="button"
-                      title="Remove Jathagam"
+                      disabled={!deleteEnabled}
+                      title={
+                        deleteEnabled
+                          ? "Remove Jathagam"
+                          : "Delete buttons are disabled in Settings"
+                      }
                       aria-label="Remove Jathagam"
                       onClick={() => {
                         setDocDeleteError(null);
@@ -819,7 +832,7 @@ export function ProfileViewModal({
                           kind: "jathagam",
                         });
                       }}
-                      className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm transition hover:bg-red-700"
+                      className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       &#10005;
                     </button>
@@ -929,11 +942,17 @@ export function ProfileViewModal({
           <div className="flex items-center justify-end gap-3 border-t border-[#fde68a] bg-[#fef9c3] px-6 py-3">
             <button
               type="button"
+              disabled={!deleteEnabled}
+              title={
+                deleteEnabled
+                  ? "Delete Profile"
+                  : "Delete buttons are disabled in Settings"
+              }
               onClick={() => {
                 setDeleteError(null);
                 setConfirmDeleteOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-red-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span aria-hidden="true">&#10005;</span>
               <span>Delete</span>
@@ -1507,9 +1526,9 @@ export function ProfileViewModal({
                 </button>
                 <button
                   type="button"
-                  disabled={deleting}
+                  disabled={deleting || !deleteEnabled}
                   onClick={() => void handleConfirmDelete()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <span aria-hidden="true">&#10005;</span>
                   <span>{deleting ? "Deleting..." : "Yes, Delete"}</span>
@@ -1565,9 +1584,9 @@ export function ProfileViewModal({
                 </button>
                 <button
                   type="button"
-                  disabled={deletingDoc}
+                  disabled={deletingDoc || !deleteEnabled}
                   onClick={() => void handleConfirmDeleteDocument()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <span aria-hidden="true">&#10005;</span>
                   <span>{deletingDoc ? "Removing..." : "Yes, Remove"}</span>

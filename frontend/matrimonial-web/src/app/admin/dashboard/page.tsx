@@ -11,7 +11,6 @@ import { Loading } from "@/components/Loading";
 import { PageContainer } from "@/components/PageContainer";
 import { Pagination } from "@/components/Pagination";
 import {
-  changeAdminPassword,
   createAdminProfile,
   deleteProfileDocument,
   extractBiodataWithAi,
@@ -28,12 +27,15 @@ import {
   type MaritalStatus,
   type ProfileDocumentItem,
 } from "@/lib/api";
+import { useAppSettings } from "@/lib/useAppSettings";
 
 const inputClass =
   "mt-1 w-full rounded-xl border border-[#fde68a] bg-white px-3 py-2 text-sm text-[#1f2937] focus:border-[#facc15] focus:outline-none";
 const labelClass = "block text-xs font-semibold text-[#1f2937]";
 
 export default function AdminDashboardPage() {
+  const { settings } = useAppSettings();
+  const deleteEnabled = settings.enableDeleteButtons;
   const [token, setToken] = useState<string | null>(null);
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
@@ -121,13 +123,6 @@ export default function AdminDashboardPage() {
   } | null>(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
   const [docDeleteError, setDocDeleteError] = useState<string | null>(null);
-
-  // Change password state
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
 
   const loadDashboard = useCallback(
     async (authToken: string, targetPage = page, targetSize = pageSize) => {
@@ -422,36 +417,6 @@ export default function AdminDashboardPage() {
       );
     } finally {
       setUploadingExtra(false);
-    }
-  }
-
-  async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!token) return;
-    setError(null);
-    setPasswordMessage(null);
-
-    if (newPassword !== confirmNewPassword) {
-      setError("New password and confirmation do not match.");
-      return;
-    }
-
-    setChangingPassword(true);
-    try {
-      const res = await changeAdminPassword(token, {
-        currentPassword,
-        newPassword,
-      });
-      setPasswordMessage(res.message);
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmNewPassword("");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to change password."
-      );
-    } finally {
-      setChangingPassword(false);
     }
   }
 
@@ -1354,7 +1319,12 @@ export default function AdminDashboardPage() {
                                     </button>
                                     <button
                                       type="button"
-                                      title={`Remove ${label}`}
+                                      disabled={!deleteEnabled}
+                                      title={
+                                        deleteEnabled
+                                          ? `Remove ${label}`
+                                          : "Delete buttons are disabled in Settings"
+                                      }
                                       aria-label={`Remove ${label} for ${p.profileCode}`}
                                       onClick={() => {
                                         setDocDeleteError(null);
@@ -1364,7 +1334,7 @@ export default function AdminDashboardPage() {
                                           label,
                                         });
                                       }}
-                                      className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white hover:bg-red-700"
+                                      className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                       &#10005;
                                     </button>
@@ -1388,7 +1358,12 @@ export default function AdminDashboardPage() {
                                   </button>
                                   <button
                                     type="button"
-                                    title="Remove Jathagam"
+                                    disabled={!deleteEnabled}
+                                    title={
+                                      deleteEnabled
+                                        ? "Remove Jathagam"
+                                        : "Delete buttons are disabled in Settings"
+                                    }
                                     aria-label={`Remove Jathagam for ${p.profileCode}`}
                                     onClick={() => {
                                       setDocDeleteError(null);
@@ -1398,7 +1373,7 @@ export default function AdminDashboardPage() {
                                         label: "Jathagam",
                                       });
                                     }}
-                                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white hover:bg-red-700"
+                                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                                   >
                                     &#10005;
                                   </button>
@@ -1451,72 +1426,6 @@ export default function AdminDashboardPage() {
               </>
             )}
           </div>
-
-          {/* Change Administrator Password */}
-          <form
-            onSubmit={handleChangePassword}
-            className="rounded-2xl border border-[#fde68a] bg-white p-6 shadow-sm"
-          >
-            <h2 className="text-lg font-semibold text-[#1f2937]">
-              Reset / Change Administrator Password
-            </h2>
-            {passwordMessage && (
-              <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                {passwordMessage}
-              </p>
-            )}
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <div>
-                <label htmlFor="dashCurrentPass" className={labelClass}>
-                  Current Password
-                </label>
-                <input
-                  id="dashCurrentPass"
-                  type="password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="dashNewPass" className={labelClass}>
-                  New Password
-                </label>
-                <input
-                  id="dashNewPass"
-                  type="password"
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="10+ chars with upper/digit/symbol"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="dashConfirmPass" className={labelClass}>
-                  Confirm New Password
-                </label>
-                <input
-                  id="dashConfirmPass"
-                  type="password"
-                  required
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className={inputClass}
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={changingPassword}
-              className="mt-4 rounded-xl border border-[#facc15] bg-[#fef08a] px-5 py-2.5 text-sm font-semibold text-[#1f2937] hover:bg-[#fde047] disabled:opacity-60"
-            >
-              {changingPassword ? "Updating..." : "Update Password"}
-            </button>
-          </form>
         </div>
       )
       }
@@ -1566,9 +1475,9 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={deletingDoc}
+                  disabled={deletingDoc || !deleteEnabled}
                   onClick={() => void handleConfirmDeleteDocument()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <span aria-hidden="true">&#10005;</span>
                   <span>{deletingDoc ? "Removing..." : "Yes, Remove"}</span>

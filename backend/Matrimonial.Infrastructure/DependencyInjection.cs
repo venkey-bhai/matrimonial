@@ -37,6 +37,7 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
         services.AddScoped<IMatrimonialProfileRepository, MatrimonialProfileRepository>();
+        services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IDatabaseStatusService, DatabaseStatusService>();
         services.AddScoped<IAuthService, AuthService>();

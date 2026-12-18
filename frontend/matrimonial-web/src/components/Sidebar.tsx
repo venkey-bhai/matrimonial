@@ -23,7 +23,8 @@ const navSections: NavSection[] = [
       { href: "/about", label: "About" },
       { href: "/contact", label: "Contact" },
       { href: "/admin/login", label: "Admin Login" },
-      { href: "/admin/dashboard", label: "Admin Dashboard" }
+      { href: "/admin/dashboard", label: "Admin Dashboard" },
+      { href: "/admin/settings", label: "Settings" },
     ],
   },
 

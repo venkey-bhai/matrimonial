@@ -63,10 +63,14 @@ public sealed class UploadProfileDocumentsFormRequest
 public sealed class AdminProfilesController : ControllerBase
 {
     private readonly IProfileService _profileService;
+    private readonly IAppSettingsService _settingsService;
 
-    public AdminProfilesController(IProfileService profileService)
+    public AdminProfilesController(
+        IProfileService profileService,
+        IAppSettingsService settingsService)
     {
         _profileService = profileService;
+        _settingsService = settingsService;
     }
 
     [HttpGet]
@@ -289,12 +293,19 @@ public sealed class AdminProfilesController : ControllerBase
 
     [HttpDelete("{profileId:guid}/documents/{documentId:guid}")]
     [ProducesResponseType(typeof(AdminProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AdminProfileDto>> DeleteDocument(
         Guid profileId,
         Guid documentId,
         CancellationToken cancellationToken = default)
     {
+        var settings = await _settingsService.GetSettingsAsync(cancellationToken);
+        if (!settings.EnableDeleteButtons)
+        {
+            return BadRequest(new { message = "Delete buttons are disabled in Settings." });
+        }
+
         var updated = await _profileService.DeleteDocumentAsync(profileId, documentId, cancellationToken);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -353,11 +364,18 @@ public sealed class AdminProfilesController : ControllerBase
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(
         Guid id,
         CancellationToken cancellationToken = default)
     {
+        var settings = await _settingsService.GetSettingsAsync(cancellationToken);
+        if (!settings.EnableDeleteButtons)
+        {
+            return BadRequest(new { message = "Delete buttons are disabled in Settings." });
+        }
+
         var deleted = await _profileService.DeleteProfileAsync(id, cancellationToken);
         return deleted ? NoContent() : NotFound();
     }

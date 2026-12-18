@@ -1,4 +1,5 @@
 using Matrimonial.Application.Interfaces;
+using Matrimonial.Application.Services;
 using Matrimonial.Domain.Entities;
 using Matrimonial.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -41,6 +42,12 @@ public static class DatabaseInitializer
                 scope.ServiceProvider.GetRequiredService<IFileStorageService>(),
                 logger,
                 cancellationToken);
+
+            if (!await dbContext.AppSettings.AnyAsync(cancellationToken))
+            {
+                dbContext.AppSettings.Add(AppSettingsService.CreateDefaultEntity());
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
 
             var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
             var adminRoleName = nameof(AppRole.Administrator);

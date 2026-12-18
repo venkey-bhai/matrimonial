@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IHealthService, HealthService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IAppSettingsService, AppSettingsService>();
         return services;
     }
 }

@@ -584,3 +584,93 @@ export async function updateAdminProfile(
   });
   return handleResponse<AdminProfile>(response);
 }
+
+export interface AboutSectionItem {
+  id: string;
+  title: string;
+  content: string;
+}
+
+export interface AppSettings {
+  matrimonialName: string;
+  supportEmail: string;
+  contactPhone: string;
+  officeHours: string;
+  addressLine1: string;
+  addressLine2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  supportNotice: string;
+  aboutSections: AboutSectionItem[];
+  enableDeleteButtons: boolean;
+  updatedAtUtc: string;
+}
+
+export type UpdateAppSettingsPayload = Omit<AppSettings, "updatedAtUtc">;
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  matrimonialName: "MatrimonialApp",
+  supportEmail: "support@matrimonialapp.example",
+  contactPhone: "",
+  officeHours: "Monday - Saturday, 10:00 AM - 6:00 PM IST",
+  addressLine1: "India (Placeholder Contact Details)",
+  addressLine2: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  country: "India",
+  supportNotice:
+    "Direct inquiry submission forms will be enabled in a future stage once backend communication endpoints are implemented.",
+  aboutSections: [
+    {
+      id: "our-mission",
+      title: "Our Mission",
+      content:
+        "MatrimonialApp is built to make verified matrimonial profile discovery accessible to families at zero cost. The initial release offers open public discovery managed by a single trusted administrator, removing registration friction and commercial paywalls.",
+    },
+    {
+      id: "technology-security",
+      title: "Technology & Security",
+      content:
+        "Powered by ASP.NET Core 8, PostgreSQL, Next.js, Expo React Native, and Python FastAPI, the platform is architected with strict data privacy so uploaded documents remain protected while public profile discovery stays fast and reliable.",
+    },
+  ],
+  enableDeleteButtons: true,
+  updatedAtUtc: "",
+};
+
+export const APP_SETTINGS_CACHE_KEY = "matrimonial_app_settings_cache";
+export const APP_SETTINGS_CHANGED_EVENT = "matrimonial-settings-changed";
+
+export async function fetchAppSettings(): Promise<AppSettings> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/settings`, {
+    cache: "no-store",
+  });
+  return handleResponse<AppSettings>(response);
+}
+
+export async function updateAdminSettings(
+  token: string,
+  payload: UpdateAppSettingsPayload
+): Promise<AppSettings> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/settings`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const saved = await handleResponse<AppSettings>(response);
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(APP_SETTINGS_CACHE_KEY, JSON.stringify(saved));
+    } catch {
+      // ignore storage quota errors
+    }
+    window.dispatchEvent(new CustomEvent(APP_SETTINGS_CHANGED_EVENT, { detail: saved }));
+  }
+  return saved;
+}

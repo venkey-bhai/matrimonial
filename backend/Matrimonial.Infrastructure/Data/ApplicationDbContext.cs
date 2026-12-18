@@ -19,6 +19,7 @@ public class ApplicationDbContext : IdentityDbContext<IdentityUser<Guid>, Identi
     public DbSet<ProfileDocument> ProfileDocuments => Set<ProfileDocument>();
     public DbSet<ProfileDocumentContent> ProfileDocumentContents => Set<ProfileDocumentContent>();
     public DbSet<ProfileUpdateLog> ProfileUpdateLogs => Set<ProfileUpdateLog>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
