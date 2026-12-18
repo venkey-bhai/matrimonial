@@ -52,7 +52,11 @@ public static class ServiceCollectionExtensions
 
         if (origins.Length == 0)
         {
-            origins = ["https://matrimonial-rouge.vercel.app","http://localhost:3000", "http://localhost:8081"];
+            origins = [
+                "https://matrimonial-rouge.vercel.app",
+                "http://localhost:3000",
+                "http://localhost:8081"
+            ];
         }
 
         var isDevelopment = string.Equals(
