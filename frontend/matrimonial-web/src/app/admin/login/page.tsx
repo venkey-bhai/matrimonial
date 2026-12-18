@@ -100,11 +100,10 @@ export default function AdminLoginPage() {
               setMode("login");
               setError(null);
             }}
-            className={`rounded-lg py-2 text-sm font-semibold transition ${
-              mode === "login"
+            className={`rounded-lg py-2 text-sm font-semibold transition ${mode === "login"
                 ? "border border-[#facc15] bg-[#fef08a] text-[#1f2937] shadow-sm"
                 : "text-[#4b5563] hover:text-[#1f2937]"
-            }`}
+              }`}
           >
             Sign In
           </button>
@@ -115,11 +114,10 @@ export default function AdminLoginPage() {
               setError(null);
               setSuccessMessage(null);
             }}
-            className={`rounded-lg py-2 text-sm font-semibold transition ${
-              mode === "reset"
+            className={`rounded-lg py-2 text-sm font-semibold transition ${mode === "reset"
                 ? "border border-[#facc15] bg-[#fef08a] text-[#1f2937] shadow-sm"
                 : "text-[#4b5563] hover:text-[#1f2937]"
-            }`}
+              }`}
           >
             Reset Password
           </button>
@@ -217,22 +215,20 @@ export default function AdminLoginPage() {
                 <button
                   type="button"
                   onClick={() => setVerifyMethod("current")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                    verifyMethod === "current"
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold ${verifyMethod === "current"
                       ? "border-[#facc15] bg-[#fef9c3] text-[#1f2937]"
                       : "border-[#fde68a] bg-white text-[#4b5563]"
-                  }`}
+                    }`}
                 >
                   Current Password
                 </button>
                 <button
                   type="button"
                   onClick={() => setVerifyMethod("recovery")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                    verifyMethod === "recovery"
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold ${verifyMethod === "recovery"
                       ? "border-[#facc15] bg-[#fef9c3] text-[#1f2937]"
                       : "border-[#fde68a] bg-white text-[#4b5563]"
-                  }`}
+                    }`}
                 >
                   Recovery Key
                 </button>
