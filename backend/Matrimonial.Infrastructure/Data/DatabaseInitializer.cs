@@ -1,3 +1,5 @@
+using Matrimonial.Application.Interfaces;
+using Matrimonial.Domain.Entities;
 using Matrimonial.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +35,12 @@ public static class DatabaseInitializer
             }
 
             await dbContext.Database.MigrateAsync(cancellationToken);
+
+            await BackfillMissingDocumentContentsAsync(
+                dbContext,
+                scope.ServiceProvider.GetRequiredService<IFileStorageService>(),
+                logger,
+                cancellationToken);
 
             var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
             var adminRoleName = nameof(AppRole.Administrator);
@@ -91,6 +99,55 @@ public static class DatabaseInitializer
             logger.LogWarning(
                 ex,
                 "Database initialization skipped because PostgreSQL connection/migration could not complete.");
+        }
+    }
+
+    private static async Task BackfillMissingDocumentContentsAsync(
+        ApplicationDbContext dbContext,
+        IFileStorageService fileStorage,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var missingDocs = await dbContext.ProfileDocuments
+            .AsNoTracking()
+            .Where(d => d.Content == null)
+            .Select(d => new { d.Id, d.StoredRelativePath })
+            .ToListAsync(cancellationToken);
+
+        if (missingDocs.Count == 0)
+        {
+            return;
+        }
+
+        var backfilledCount = 0;
+        foreach (var doc in missingDocs)
+        {
+            var absPath = fileStorage.GetAbsolutePath(doc.StoredRelativePath);
+            if (!File.Exists(absPath))
+            {
+                continue;
+            }
+
+            var bytes = await File.ReadAllBytesAsync(absPath, cancellationToken);
+            if (bytes.Length == 0)
+            {
+                continue;
+            }
+
+            dbContext.ProfileDocumentContents.Add(new ProfileDocumentContent
+            {
+                DocumentId = doc.Id,
+                Data = bytes
+            });
+            backfilledCount++;
+        }
+
+        if (backfilledCount > 0)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            logger.LogInformation(
+                "Backfilled {Count} existing document(s) from local storage into PostgreSQL.",
+                backfilledCount);
         }
     }
 }
