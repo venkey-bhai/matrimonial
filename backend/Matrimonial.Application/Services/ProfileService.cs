@@ -288,6 +288,11 @@ public sealed class ProfileService : IProfileService
             documentId,
             requirePublishedProfile: true,
             cancellationToken);
+         // Only profile photos are publicly accessible.
+        if (doc is null || doc.DocumentType != ProfileDocumentType.ProfilePhoto)
+        {
+            return null;
+        }
 
         return ToDownloadDto(doc);
     }
@@ -594,7 +599,7 @@ public sealed class ProfileService : IProfileService
     private static AdminProfileDto MapToAdminDto(MatrimonialProfile profile)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var (photos, jathagam) = MapDocuments(profile.Documents);
+        var (photos, _) = MapDocuments(profile.Documents);
         var logs = profile.UpdateLogs
             .OrderByDescending(l => l.CreatedAtUtc)
             .Select(l => new ProfileUpdateLogDto(
@@ -649,7 +654,7 @@ public sealed class ProfileService : IProfileService
             CreatedAtUtc: profile.CreatedAtUtc,
             UpdatedAtUtc: profile.UpdatedAtUtc,
             Photos: photos,
-            Jathagam: jathagam,
+            Jathagam: null,
             UpdateLogs: logs
         );
     }
