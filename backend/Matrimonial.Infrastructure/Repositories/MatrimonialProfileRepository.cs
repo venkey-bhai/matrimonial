@@ -1,6 +1,7 @@
 using Matrimonial.Application.DTOs;
 using Matrimonial.Application.Interfaces;
 using Matrimonial.Domain.Entities;
+using Matrimonial.Domain.Enums;
 using Matrimonial.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,10 +48,13 @@ public sealed class MatrimonialProfileRepository : IMatrimonialProfileRepository
             baseQuery = baseQuery.Where(p => p.Caste != null && EF.Functions.ILike(p.Caste, casteTerm));
         }
 
+        baseQuery = ApplyFieldFilter(baseQuery, query.FilterField, query.FilterValue);
+
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = $"%{query.Search.Trim()}%";
             baseQuery = baseQuery.Where(p =>
+                EF.Functions.ILike(p.FullName, term) ||
                 EF.Functions.ILike(p.ProfileCode, term) ||
                 EF.Functions.ILike(p.Education, term) ||
                 EF.Functions.ILike(p.Occupation, term) ||
@@ -82,13 +86,24 @@ public sealed class MatrimonialProfileRepository : IMatrimonialProfileRepository
     public async Task<(IReadOnlyList<MatrimonialProfile> Items, int TotalCount)> GetAllForAdminAsync(
         int page,
         int pageSize,
+        string? filterField = null,
+        string? filterValue = null,
+        Gender? gender = null,
         CancellationToken cancellationToken = default)
     {
         var baseQuery = _dbContext.MatrimonialProfiles
             .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Documents)
-            .Include(p => p.UpdateLogs);
+            .Include(p => p.UpdateLogs)
+            .AsQueryable();
+
+        if (gender.HasValue)
+        {
+            baseQuery = baseQuery.Where(p => p.Gender == gender.Value);
+        }
+
+        baseQuery = ApplyFieldFilter(baseQuery, filterField, filterValue);
 
         var total = await baseQuery.CountAsync(cancellationToken);
         var items = await baseQuery
@@ -98,6 +113,64 @@ public sealed class MatrimonialProfileRepository : IMatrimonialProfileRepository
             .ToListAsync(cancellationToken);
 
         return (items, total);
+    }
+
+    private static IQueryable<MatrimonialProfile> ApplyFieldFilter(
+        IQueryable<MatrimonialProfile> query,
+        string? filterField,
+        string? filterValue)
+    {
+        if (string.IsNullOrWhiteSpace(filterValue))
+        {
+            return query;
+        }
+
+        var term = filterValue.Trim().ToLowerInvariant();
+        var normalizedField = string.IsNullOrWhiteSpace(filterField)
+            ? "name"
+            : filterField
+                .Trim()
+                .Replace(" ", string.Empty)
+                .Replace("_", string.Empty)
+                .Replace("-", string.Empty)
+                .ToLowerInvariant();
+
+        switch (normalizedField)
+        {
+            case "name":
+                return query.Where(p => p.FullName.ToLower().Contains(term));
+
+            case "fathername":
+                return query.Where(p =>
+                    p.FatherName != null && p.FatherName.ToLower().Contains(term));
+
+            case "mothername":
+                return query.Where(p =>
+                    p.MotherName != null && p.MotherName.ToLower().Contains(term));
+
+            case "occupation":
+                return query.Where(p => p.Occupation.ToLower().Contains(term));
+
+            case "location":
+                return query.Where(p =>
+                    p.City.ToLower().Contains(term) ||
+                    p.State.ToLower().Contains(term) ||
+                    p.Country.ToLower().Contains(term));
+
+            case "caste":
+                return query.Where(p =>
+                    (p.Caste != null && p.Caste.ToLower().Contains(term)) ||
+                    (p.SubCaste != null && p.SubCaste.ToLower().Contains(term)));
+
+            case "education":
+                return query.Where(p => p.Education.ToLower().Contains(term));
+
+            case "profilecode":
+                return query.Where(p => p.ProfileCode.ToLower().Contains(term));
+
+            default:
+                return query;
+        }
     }
 
     public Task<MatrimonialProfile?> GetByIdAsync(

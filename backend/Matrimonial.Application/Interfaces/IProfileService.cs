@@ -19,6 +19,9 @@ public interface IProfileService
     Task<PagedResultDto<AdminProfileDto>> GetAdminProfilesAsync(
         int page,
         int pageSize,
+        string? filterField = null,
+        string? filterValue = null,
+        Matrimonial.Domain.Enums.Gender? gender = null,
         CancellationToken cancellationToken = default);
 
     Task<AdminProfileDto?> GetAdminProfileByIdAsync(

@@ -16,6 +16,9 @@ public interface IMatrimonialProfileRepository
     Task<(IReadOnlyList<MatrimonialProfile> Items, int TotalCount)> GetAllForAdminAsync(
         int page,
         int pageSize,
+        string? filterField = null,
+        string? filterValue = null,
+        Matrimonial.Domain.Enums.Gender? gender = null,
         CancellationToken cancellationToken = default);
 
     Task<MatrimonialProfile?> GetByIdAsync(

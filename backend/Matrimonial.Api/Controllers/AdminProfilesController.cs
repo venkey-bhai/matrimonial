@@ -76,11 +76,20 @@ public sealed class AdminProfilesController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(PagedResultDto<AdminProfileDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResultDto<AdminProfileDto>>> GetAll(
+        [FromQuery] string? filterField,
+        [FromQuery] string? filterValue,
+        [FromQuery] Gender? gender,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var result = await _profileService.GetAdminProfilesAsync(page, pageSize, cancellationToken);
+        var result = await _profileService.GetAdminProfilesAsync(
+            page,
+            pageSize,
+            filterField,
+            filterValue,
+            gender,
+            cancellationToken);
         return Ok(result);
     }
 

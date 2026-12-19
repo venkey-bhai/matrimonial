@@ -25,6 +25,8 @@ public sealed class ProfilesController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(PagedResultDto<PublicProfileSummaryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResultDto<PublicProfileSummaryDto>>> GetPublished(
+        [FromQuery] string? filterField,
+        [FromQuery] string? filterValue,
         [FromQuery] string? search,
         [FromQuery] Gender? gender,
         [FromQuery] string? city,
@@ -34,7 +36,16 @@ public sealed class ProfilesController : ControllerBase
         [FromQuery] int pageSize = 12,
         CancellationToken cancellationToken = default)
     {
-        var query = new ProfileSearchQueryDto(search, gender, city, religion, caste, page, pageSize);
+        var query = new ProfileSearchQueryDto(
+            Search: search,
+            Gender: gender,
+            City: city,
+            Religion: religion,
+            Caste: caste,
+            Page: page,
+            PageSize: pageSize,
+            FilterField: filterField,
+            FilterValue: filterValue);
         var result = await _profileService.GetPublicProfilesAsync(query, cancellationToken);
         return Ok(result);
     }

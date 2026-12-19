@@ -268,7 +268,19 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
+export type ProfileFilterField =
+  | "name"
+  | "fatherName"
+  | "motherName"
+  | "occupation"
+  | "location"
+  | "caste"
+  | "education"
+  | "profileCode";
+
 export async function fetchPublicProfiles(params?: {
+  filterField?: ProfileFilterField;
+  filterValue?: string;
   search?: string;
   gender?: string;
   city?: string;
@@ -278,6 +290,10 @@ export async function fetchPublicProfiles(params?: {
   pageSize?: number;
 }): Promise<PagedResult<PublicProfileSummary>> {
   const qs = new URLSearchParams();
+  if (params?.filterValue) {
+    qs.set("filterField", params.filterField ?? "name");
+    qs.set("filterValue", params.filterValue);
+  }
   if (params?.search) qs.set("search", params.search);
   if (params?.gender) qs.set("gender", params.gender);
   if (params?.city) qs.set("city", params.city);
@@ -385,12 +401,24 @@ export async function fetchAdminStats(token: string): Promise<DashboardStats> {
 export async function fetchAdminProfiles(
   token: string,
   page = 1,
-  pageSize = 10
+  pageSize = 10,
+  filters?: {
+    filterField?: ProfileFilterField;
+    filterValue?: string;
+    gender?: string;
+  }
 ): Promise<PagedResult<AdminProfile>> {
   const qs = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
   });
+  if (filters?.filterValue) {
+    qs.set("filterField", filters.filterField ?? "name");
+    qs.set("filterValue", filters.filterValue);
+  }
+  if (filters?.gender) {
+    qs.set("gender", filters.gender);
+  }
   const response = await fetch(
     `${API_BASE_URL}/api/v1/admin/profiles?${qs.toString()}`,
     {

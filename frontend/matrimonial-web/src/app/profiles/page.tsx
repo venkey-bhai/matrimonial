@@ -14,33 +14,65 @@ import {
   fetchAdminDocumentBlobUrl,
   fetchAdminProfileById,
   fetchAdminProfiles,
-  fetchProfileCastes,
   fetchPublicProfileById,
   fetchPublicProfiles,
   getPublicDocumentUrl,
   type AdminProfile,
   type ProfileDocumentItem,
+  type ProfileFilterField,
   type PublicProfileDetail,
   type PublicProfileSummary,
 } from "@/lib/api";
+import {
+  exportProfiles,
+  type ExportFormat,
+} from "@/lib/exportProfiles";
 
 type TableRowProfile = PublicProfileSummary | AdminProfile;
 
-function isAdminRow(row: TableRowProfile): row is AdminProfile {
-  return "fullName" in row;
+interface ActiveFilters {
+  filterField: ProfileFilterField;
+  filterValue: string;
+  gender: string;
 }
 
-function mergeCastes(existing: string[], incoming: (string | null | undefined)[]): string[] {
-  const map = new Map<string, string>();
-  for (const c of [...existing, ...incoming]) {
-    const trimmed = c?.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (!map.has(key)) map.set(key, trimmed);
-  }
-  return Array.from(map.values()).sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: "base" })
-  );
+const FILTER_FIELD_OPTIONS: {
+  value: ProfileFilterField;
+  label: string;
+  placeholder: string;
+}[] = [
+  { value: "name", label: "Name", placeholder: "Enter name..." },
+  {
+    value: "fatherName",
+    label: "Father Name",
+    placeholder: "Enter father name...",
+  },
+  {
+    value: "motherName",
+    label: "Mother Name",
+    placeholder: "Enter mother name...",
+  },
+  {
+    value: "occupation",
+    label: "Occupation",
+    placeholder: "Enter occupation...",
+  },
+  { value: "location", label: "Location", placeholder: "Enter location..." },
+  { value: "caste", label: "Caste", placeholder: "Enter caste..." },
+  {
+    value: "education",
+    label: "Education",
+    placeholder: "Enter education...",
+  },
+  {
+    value: "profileCode",
+    label: "Profile Code",
+    placeholder: "Enter profile code...",
+  },
+];
+
+function isAdminRow(row: TableRowProfile): row is AdminProfile {
+  return "fullName" in row;
 }
 
 export default function ProfilesPage() {
@@ -50,110 +82,71 @@ export default function ProfilesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [search, setSearch] = useState("");
+
+  const [filterField, setFilterField] = useState<ProfileFilterField>("name");
+  const [filterValue, setFilterValue] = useState("");
   const [gender, setGender] = useState("");
-  const [caste, setCaste] = useState("");
-  const [casteOptions, setCasteOptions] = useState<string[]>([]);
-  const [city, setCity] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState<ActiveFilters>({
+    filterField: "name",
+    filterValue: "",
+    gender: "",
+  });
+
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const prevTextRef = useRef({ search: "", city: "" });
-
   const [previewDoc, setPreviewDoc] = useState<PreviewDocument | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<
     AdminProfile | PublicProfileDetail | null
   >(null);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedFieldOption =
+    FILTER_FIELD_OPTIONS.find((opt) => opt.value === filterField) ??
+    FILTER_FIELD_OPTIONS[0];
 
   const loadProfiles = useCallback(
     async (
       targetPage = page,
       targetPageSize = pageSize,
-      tokenOverride?: string | null
+      tokenOverride?: string | null,
+      filtersOverride?: ActiveFilters
     ) => {
       setFetching(true);
       setError(null);
       const tokenToUse =
         tokenOverride !== undefined ? tokenOverride : adminToken;
+      const active = filtersOverride ?? appliedFilters;
+      const trimmedValue = active.filterValue.trim() || undefined;
 
       try {
         if (tokenToUse) {
-          const hasFilter = Boolean(
-            search.trim() || gender || caste.trim() || city.trim()
+          const data = await fetchAdminProfiles(
+            tokenToUse,
+            targetPage,
+            targetPageSize,
+            {
+              filterField: trimmedValue ? active.filterField : undefined,
+              filterValue: trimmedValue,
+              gender: active.gender || undefined,
+            }
           );
-          if (!hasFilter) {
-            const data = await fetchAdminProfiles(
-              tokenToUse,
-              targetPage,
-              targetPageSize
-            );
-            setProfiles(data.items);
-            setTotalCount(data.totalCount);
-            setCasteOptions((prev) =>
-              mergeCastes(
-                prev,
-                data.items.map((item) => item.caste)
-              )
-            );
-          } else {
-            const data = await fetchAdminProfiles(tokenToUse, 1, 100);
-            setCasteOptions((prev) =>
-              mergeCastes(
-                prev,
-                data.items.map((item) => item.caste)
-              )
-            );
-            const filtered = data.items.filter((item) => {
-              if (gender && item.gender !== gender) return false;
-              if (
-                caste &&
-                (item.caste ?? "").trim().toLowerCase() !==
-                  caste.trim().toLowerCase()
-              ) {
-                return false;
-              }
-              if (
-                city &&
-                !item.city.toLowerCase().includes(city.trim().toLowerCase())
-              ) {
-                return false;
-              }
-              if (search) {
-                const q = search.trim().toLowerCase();
-                const hit =
-                  item.profileCode.toLowerCase().includes(q) ||
-                  item.fullName.toLowerCase().includes(q) ||
-                  item.education.toLowerCase().includes(q) ||
-                  item.occupation.toLowerCase().includes(q) ||
-                  item.city.toLowerCase().includes(q) ||
-                  (item.caste ?? "").toLowerCase().includes(q);
-                if (!hit) return false;
-              }
-              return true;
-            });
-            const start = (targetPage - 1) * targetPageSize;
-            setProfiles(filtered.slice(start, start + targetPageSize));
-            setTotalCount(filtered.length);
-          }
+          setProfiles(data.items);
+          setTotalCount(data.totalCount);
         } else {
           const data = await fetchPublicProfiles({
-            search: search.trim() || undefined,
-            gender: gender || undefined,
-            caste: caste.trim() || undefined,
-            city: city.trim() || undefined,
+            filterField: trimmedValue ? active.filterField : undefined,
+            filterValue: trimmedValue,
+            gender: active.gender || undefined,
             page: targetPage,
             pageSize: targetPageSize,
           });
           setProfiles(data.items);
           setTotalCount(data.totalCount);
-          setCasteOptions((prev) =>
-            mergeCastes(
-              prev,
-              data.items.map((item) => item.caste)
-            )
-          );
         }
       } catch (err) {
         setError(
@@ -166,7 +159,7 @@ export default function ProfilesPage() {
         setFetching(false);
       }
     },
-    [adminToken, search, gender, caste, city, page, pageSize]
+    [adminToken, appliedFilters, page, pageSize]
   );
 
   useEffect(() => {
@@ -174,11 +167,6 @@ export default function ProfilesPage() {
       const saved = sessionStorage.getItem("matrimonial_admin_token");
       setAdminToken(saved);
       setAuthReady(true);
-      void fetchProfileCastes(saved).then((castes) => {
-        if (castes.length > 0) {
-          setCasteOptions((prev) => mergeCastes(prev, castes));
-        }
-      });
     };
 
     syncAuth();
@@ -189,21 +177,84 @@ export default function ProfilesPage() {
 
   useEffect(() => {
     if (!authReady) return;
-
-    const textChanged =
-      prevTextRef.current.search !== search ||
-      prevTextRef.current.city !== city;
-    prevTextRef.current = { search, city };
-
-    const delay = textChanged ? 250 : 0;
-    const timer = window.setTimeout(() => {
-      setPage(1);
-      void loadProfiles(1, pageSize, adminToken);
-    }, delay);
-
-    return () => window.clearTimeout(timer);
+    setPage(1);
+    void loadProfiles(1, pageSize, adminToken, appliedFilters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady, adminToken, search, gender, caste, city, pageSize]);
+  }, [authReady, adminToken, pageSize]);
+
+  useEffect(() => {
+    if (!downloadMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        downloadMenuRef.current &&
+        !downloadMenuRef.current.contains(event.target as Node)
+      ) {
+        setDownloadMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDownloadMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [downloadMenuOpen]);
+
+  async function handleExport(format: ExportFormat) {
+    setDownloadMenuOpen(false);
+    setActionError(null);
+    setExporting(true);
+
+    try {
+      const trimmedValue = appliedFilters.filterValue.trim() || undefined;
+      const allRows: TableRowProfile[] = [];
+      let currentPage = 1;
+      const batchSize = adminToken ? 100 : 50;
+      let total = 0;
+
+      do {
+        const res = adminToken
+          ? await fetchAdminProfiles(adminToken, currentPage, batchSize, {
+              filterField: trimmedValue ? appliedFilters.filterField : undefined,
+              filterValue: trimmedValue,
+              gender: appliedFilters.gender || undefined,
+            })
+          : await fetchPublicProfiles({
+              filterField: trimmedValue ? appliedFilters.filterField : undefined,
+              filterValue: trimmedValue,
+              gender: appliedFilters.gender || undefined,
+              page: currentPage,
+              pageSize: batchSize,
+            });
+
+        total = res.totalCount;
+        allRows.push(...res.items);
+        if (res.items.length === 0) break;
+        currentPage += 1;
+      } while (allRows.length < total);
+
+      if (allRows.length === 0) {
+        setActionError("No profiles available to download.");
+        return;
+      }
+
+      await exportProfiles(allRows, format, Boolean(adminToken));
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to export profiles."
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function closeDocumentPreview() {
     if (previewDoc?.url.startsWith("blob:")) {
@@ -273,9 +324,6 @@ export default function ProfilesPage() {
           setProfiles((prev) =>
             prev.map((item) => (item.id === updated.id ? updated : item))
           );
-          if (updated.caste) {
-            setCasteOptions((prev) => mergeCastes(prev, [updated.caste]));
-          }
         }}
         onProfileDeleted={(deletedId) => {
           setSelectedProfile(null);
@@ -288,27 +336,101 @@ export default function ProfilesPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const nextFilters: ActiveFilters = {
+            filterField,
+            filterValue,
+            gender,
+          };
+          setAppliedFilters(nextFilters);
           setPage(1);
-          void loadProfiles(1, pageSize);
+          void loadProfiles(1, pageSize, adminToken, nextFilters);
         }}
-        className="mb-4 grid gap-3 rounded-2xl border border-[#fde68a] bg-white p-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_0.9fr_0.9fr_1fr_auto]"
+        className="mb-4 grid gap-3 rounded-2xl border border-[#fde68a] bg-white p-4 sm:grid-cols-2 lg:grid-cols-[220px_1fr_auto_190px_auto]"
       >
         <div>
           <label
-            htmlFor="filter-search"
+            htmlFor="filter-field"
             className="block text-xs font-semibold text-[#1f2937]"
           >
-            Keyword
+            Search By
+          </label>
+          <select
+            id="filter-field"
+            value={filterField}
+            onChange={(e) =>
+              setFilterField(e.target.value as ProfileFilterField)
+            }
+            className="mt-1 w-full rounded-xl border border-[#fde68a] bg-white px-3 py-2 text-sm text-[#1f2937] focus:border-[#facc15] focus:outline-none"
+          >
+            {FILTER_FIELD_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="filter-value"
+            className="block text-xs font-semibold text-[#1f2937]"
+          >
+            {selectedFieldOption.label}
           </label>
           <input
-            id="filter-search"
+            id="filter-value"
             type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, education, job, caste, code..."
-            className="mt-1 w-full rounded-xl border border-[#fde68a] px-3 py-2 text-sm text-[#1f2937]"
+            value={filterValue}
+            onChange={(e) => setFilterValue(e.target.value)}
+            placeholder={selectedFieldOption.placeholder}
+            className="mt-1 w-full rounded-xl border border-[#fde68a] bg-white px-3 py-2 text-sm text-[#1f2937] focus:border-[#facc15] focus:outline-none"
           />
         </div>
+
+        <div className="flex items-end gap-2">
+          <button
+            type="submit"
+            disabled={fetching}
+            className="flex-1 whitespace-nowrap rounded-xl border border-[#facc15] bg-[#fef08a] px-6 py-2 text-sm font-semibold text-[#1f2937] transition-colors hover:bg-[#fde047] disabled:opacity-60 lg:flex-none"
+          >
+            Search
+          </button>
+          <button
+            type="button"
+            disabled={fetching}
+            title="Refresh"
+            aria-label="Refresh"
+            onClick={() => {
+              const resetFilters: ActiveFilters = {
+                filterField: "name",
+                filterValue: "",
+                gender: "",
+              };
+              setFilterField(resetFilters.filterField);
+              setFilterValue(resetFilters.filterValue);
+              setGender(resetFilters.gender);
+              setAppliedFilters(resetFilters);
+              setPage(1);
+              void loadProfiles(1, pageSize, adminToken, resetFilters);
+            }}
+            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-[#fde68a] bg-white text-[#1f2937] transition-colors hover:bg-[#fef9c3] disabled:opacity-60"
+          >
+            <svg
+              className={`h-4 w-4 ${fetching ? "animate-spin" : ""}`}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+        </div>
+
         <div>
           <label
             htmlFor="filter-gender"
@@ -319,58 +441,109 @@ export default function ProfilesPage() {
           <select
             id="filter-gender"
             value={gender}
-            onChange={(e) => setGender(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-[#fde68a] px-3 py-2 text-sm text-[#1f2937]"
+            onChange={(e) => {
+              const nextGender = e.target.value;
+              setGender(nextGender);
+              const nextFilters: ActiveFilters = {
+                ...appliedFilters,
+                filterField,
+                filterValue,
+                gender: nextGender,
+              };
+              setAppliedFilters(nextFilters);
+              setPage(1);
+              void loadProfiles(1, pageSize, adminToken, nextFilters);
+            }}
+            className="mt-1 w-full rounded-xl border border-[#fde68a] bg-white px-3 py-2 text-sm text-[#1f2937] focus:border-[#facc15] focus:outline-none"
           >
             <option value="">All Genders</option>
             <option value="Female">Female</option>
             <option value="Male">Male</option>
           </select>
         </div>
-        <div>
-          <label
-            htmlFor="filter-caste"
-            className="block text-xs font-semibold text-[#1f2937]"
-          >
-            Caste
-          </label>
-          <select
-            id="filter-caste"
-            value={caste}
-            onChange={(e) => setCaste(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-[#fde68a] px-3 py-2 text-sm text-[#1f2937]"
-          >
-            <option value="">All Castes</option>
-            {casteOptions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label
-            htmlFor="filter-city"
-            className="block text-xs font-semibold text-[#1f2937]"
-          >
-            City
-          </label>
-          <input
-            id="filter-city"
-            type="text"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="Filter by city..."
-            className="mt-1 w-full rounded-xl border border-[#fde68a] px-3 py-2 text-sm text-[#1f2937]"
-          />
-        </div>
-        <div className="flex items-end">
+
+        <div ref={downloadMenuRef} className="relative flex items-end justify-end">
           <button
-            type="submit"
-            className="w-full whitespace-nowrap rounded-xl border border-[#facc15] bg-[#fef08a] px-6 py-2 text-sm font-semibold text-[#1f2937] hover:bg-[#fde047] lg:w-auto"
+            type="button"
+            disabled={exporting || totalCount === 0}
+            title="Download profiles"
+            aria-label="Download profiles"
+            aria-haspopup="menu"
+            aria-expanded={downloadMenuOpen}
+            onClick={() => setDownloadMenuOpen((open) => !open)}
+            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-[#facc15] bg-[#fef08a] text-[#1f2937] transition-colors hover:bg-[#fde047] disabled:cursor-not-allowed disabled:opacity-55"
           >
-            Search
+            {exporting ? (
+              <svg
+                className="h-4 w-4 animate-spin"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" className="opacity-25" />
+                <path d="M21 12a9 9 0 0 0-9-9" className="opacity-90" />
+              </svg>
+            ) : (
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+            )}
           </button>
+
+          {downloadMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Select download format"
+              className="absolute right-0 top-[calc(100%+6px)] z-30 w-40 overflow-hidden rounded-xl border border-[#fde68a] bg-white py-1 shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExport("csv")}
+                className="flex w-full items-center justify-between px-3.5 py-2 text-left text-xs font-semibold text-[#1f2937] hover:bg-[#fef9c3]"
+              >
+                <span>CSV</span>
+                <span className="text-[11px] font-normal text-[#4b5563]">
+                  .csv
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExport("pdf")}
+                className="flex w-full items-center justify-between px-3.5 py-2 text-left text-xs font-semibold text-[#1f2937] hover:bg-[#fef9c3]"
+              >
+                <span>PDF</span>
+                <span className="text-[11px] font-normal text-[#4b5563]">
+                  .pdf
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExport("excel")}
+                className="flex w-full items-center justify-between px-3.5 py-2 text-left text-xs font-semibold text-[#1f2937] hover:bg-[#fef9c3]"
+              >
+                <span>Excel</span>
+                <span className="text-[11px] font-normal text-[#4b5563]">
+                  .xlsx
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </form>
 

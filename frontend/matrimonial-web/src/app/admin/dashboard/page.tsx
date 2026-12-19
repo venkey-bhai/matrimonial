@@ -129,12 +129,12 @@ export default function AdminDashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        const [db, dashboardStats, list] = await Promise.all([
-          fetchDatabaseStatus().catch(() => null),
+        // Load essential dashboard data only.
+        const [dashboardStats, list] = await Promise.all([
           fetchAdminStats(authToken),
           fetchAdminProfiles(authToken, targetPage, targetSize),
         ]);
-        setDbStatus(db);
+
         setStats(dashboardStats);
         setProfiles(list.items);
         setTotalProfiles(list.totalCount);
@@ -164,12 +164,14 @@ export default function AdminDashboardPage() {
         setStats(null);
         setProfiles([]);
         setTotalProfiles(0);
-        void fetchDatabaseStatus()
-          .then(setDbStatus)
-          .catch(() => null)
-          .finally(() => setLoading(false));
+        setDbStatus(null);
+        setLoading(false);
       }
     };
+    // Check database status independently from dashboard loading.
+    void fetchDatabaseStatus()
+      .then(setDbStatus)
+      .catch(() => setDbStatus(null));
 
     syncAuth();
     window.addEventListener("matrimonial-auth-changed", syncAuth);
@@ -471,7 +473,7 @@ export default function AdminDashboardPage() {
   // }
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <DocumentViewerModal document={previewDoc} onClose={closePreview} />
 
 
@@ -508,7 +510,7 @@ export default function AdminDashboardPage() {
 
           {stats && (
             <div className="grid gap-4 sm:grid-cols-4">
-              <div className="rounded-2xl border border-[#fde68a] bg-white p-5">
+              <div className="rounded-2xl border border-[#fde68a] bg-white p-4">
                 <p className="text-xs font-medium text-[#4b5563]">Total</p>
                 <p className="mt-1 text-2xl font-bold text-[#1f2937]">
                   {stats.totalProfiles}
@@ -1271,31 +1273,34 @@ export default function AdminDashboardPage() {
               </p>
             ) : (
               <>
-                <div className="overflow-x-auto p-6 pb-2">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-[#fde68a] text-xs uppercase text-[#4b5563]">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-full border-collapse text-left text-sm">
+                    <thead className="border-b border-[#fde68a] bg-[#fffdf2] text-xs uppercase text-[#4b5563]">
                       <tr>
-                        <th className="py-2 pr-4">Code</th>
-                        <th className="py-2 pr-4">Name</th>
-                        <th className="py-2 pr-4">City</th>
-                        <th className="py-2 pr-4">Files (Single-Click View)</th>
-                        <th className="py-2 pr-4">Status</th>
-                        <th className="py-2">Action</th>
+                        <th className="whitespace-nowrap px-5 py-3 font-semibold">Code</th>
+                        <th className="whitespace-nowrap px-5 py-3 font-semibold">Name</th>
+                        <th className="whitespace-nowrap px-5 py-3 font-semibold">City</th>
+                        <th className="whitespace-nowrap px-5 py-3 font-semibold">Files (Single-Click View)</th>
+                        <th className="whitespace-nowrap px-5 py-3 font-semibold">Status</th>
+                        <th className="whitespace-nowrap px-5 py-3 text-right font-semibold">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fde68a]">
                       {profiles.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-2.5 pr-4 font-medium text-[#1f2937]">
+                        <tr
+                          key={p.id}
+                          className="transition-colors hover:bg-[#fef9c3]/40"
+                        >
+                          <td className="whitespace-nowrap px-5 py-3 font-medium text-[#1f2937]">
                             {p.profileCode}
                           </td>
-                          <td className="py-2.5 pr-4 text-[#1f2937]">
+                          <td className="whitespace-nowrap px-5 py-3 text-[#1f2937]">
                             {p.fullName}
                           </td>
-                          <td className="py-2.5 pr-4 text-[#4b5563]">
+                          <td className="whitespace-nowrap px-5 py-3 text-[#4b5563]">
                             {p.city}, {p.state}
                           </td>
-                          <td className="py-2.5 pr-4">
+                          <td className="px-5 py-3">
                             <div className="flex flex-wrap gap-1.5">
                               {p.photos.map((photo, idx) => {
                                 const label = `Image${p.photos.length > 1 ? ` ${idx + 1}` : ""}`;
@@ -1392,10 +1397,10 @@ export default function AdminDashboardPage() {
                               </button>
                             </div>
                           </td>
-                          <td className="py-2.5 pr-4 text-[#1f2937]">
+                          <td className="whitespace-nowrap px-5 py-3 text-[#1f2937]">
                             {p.isPublished ? "Published" : "Draft"}
                           </td>
-                          <td className="py-2.5">
+                          <td className="whitespace-nowrap px-5 py-3 text-right">
                             <button
                               type="button"
                               onClick={() => void handleTogglePublish(p)}

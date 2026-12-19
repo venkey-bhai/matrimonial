@@ -228,7 +228,9 @@ public sealed record ProfileSearchQueryDto(
     string? Religion = null,
     string? Caste = null,
     int Page = 1,
-    int PageSize = 12
+    int PageSize = 12,
+    string? FilterField = null,
+    string? FilterValue = null
 );
 
 public sealed record PagedResultDto<T>(

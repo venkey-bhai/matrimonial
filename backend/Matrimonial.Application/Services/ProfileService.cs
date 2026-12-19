@@ -120,11 +120,20 @@ public sealed class ProfileService : IProfileService
     public async Task<PagedResultDto<AdminProfileDto>> GetAdminProfilesAsync(
         int page,
         int pageSize,
+        string? filterField = null,
+        string? filterValue = null,
+        Gender? gender = null,
         CancellationToken cancellationToken = default)
     {
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 100);
-        var (items, total) = await _repository.GetAllForAdminAsync(safePage, safeSize, cancellationToken);
+        var (items, total) = await _repository.GetAllForAdminAsync(
+            safePage,
+            safeSize,
+            filterField,
+            filterValue,
+            gender,
+            cancellationToken);
         var dtos = items.Select(MapToAdminDto).ToList();
         return new PagedResultDto<AdminProfileDto>(dtos, total, safePage, safeSize);
     }
